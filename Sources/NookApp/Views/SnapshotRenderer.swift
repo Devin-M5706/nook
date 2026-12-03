@@ -219,7 +219,7 @@ private struct CritterSheet: View {
                     Text(state.rawValue).font(.system(size: 11, weight: .medium).monospaced())
                         .foregroundStyle(.white.opacity(0.6)).frame(width: 60, alignment: .leading)
                     ForEach(0..<sprite.animation(state).frames.count, id: \.self) { i in
-                        PixelCritter(state: state, height: 54, sprite: sprite, frozenFrame: i)
+                        PixelCritter(state: state, height: 54, sprite: sprite, frozenFrame: i, useGIF: false)
                             .background(Color.white.opacity(0.04))
                     }
                 }

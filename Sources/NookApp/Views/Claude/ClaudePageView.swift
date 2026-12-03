@@ -37,7 +37,7 @@ private struct ClaudeHeader: View {
         let n = claude.sessions.count
         let busy = claude.busyCount
         HStack(spacing: 4) {
-            PixelCritter(state: busy > 0 ? .typing : (n == 0 ? .sleeping : .idle), height: 22)
+            PixelCritter(state: busy > 0 ? .typing : (n == 0 ? .sleeping : .idle), height: 26)
                 .padding(.trailing, 2)
             if n == 0 {
                 Text("No Claude Code sessions")

@@ -1,9 +1,11 @@
 import NookCore
 import SwiftUI
 
-/// The sprite in use: `~/.nook/critter.json` if present and valid, else Nook's own.
+/// The critter in use: `~/.nook/critter.gif` if present, else `~/.nook/critter.json`,
+/// else Nook's own sprite.
 @MainActor
 enum Critter {
+    static let gif = CritterGIF.load()
     static let sprite = CritterSprite.load()
 }
 
@@ -20,15 +22,50 @@ struct PixelCritter: View {
     var sprite: CritterSprite = Critter.sprite
     /// Snapshot rendering: draw this frame index, no timeline.
     var frozenFrame: Int?
+    /// Play `~/.nook/critter.gif` instead of the sprite when one is installed.
+    var useGIF = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = Date()
 
     var body: some View {
+        if useGIF, let gif = Critter.gif {
+            gifBody(gif)
+        } else {
+            spriteBody
+        }
+    }
+
+    /// The GIF loops in every state (it's one animation); still when not animating.
+    private func gifBody(_ gif: CritterGIF) -> some View {
+        let width = height * gif.size.width / max(gif.size.height, 1)
+        return Group {
+            if let frozenFrame {
+                gifFrame(gif.frames[frozenFrame % gif.frames.count])
+            } else if animate, !reduceMotion, gif.frames.count > 1 {
+                TimelineView(.animation(minimumInterval: 0.03)) { ctx in
+                    gifFrame(gif.frames[gif.frameIndex(at: ctx.date.timeIntervalSinceReferenceDate)])
+                }
+            } else {
+                gifFrame(gif.frames[0])
+            }
+        }
+        .frame(width: width, height: height)
+        .accessibilityHidden(true)
+    }
+
+    private func gifFrame(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: 1)
+            .resizable()
+            .interpolation(.none)
+            .aspectRatio(contentMode: .fit)
+    }
+
+    private var spriteBody: some View {
         let anim = sprite.animation(state)
         let px = height / CGFloat(max(sprite.height, 1))
         let size = CGSize(width: px * CGFloat(sprite.width), height: height)
-        Group {
+        return Group {
             if let frozenFrame {
                 canvas(anim.frames[frozenFrame % anim.frames.count], px: px)
             } else if animate, !reduceMotion, anim.frames.count > 1 {

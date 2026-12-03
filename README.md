@@ -73,8 +73,9 @@ The Claude page has a little pixel critter that types while a session works, nap
 nothing's running and hops when a session finishes. Swap in your own by dropping a
 `critter.json` into `~/.nook/`: a palette of single-character colours and frames drawn
 as text grids, for the states `typing`, `idle`, `sleeping` and `done`. The format is
-documented at the top of `Sources/NookCore/Critter/CritterSprite.swift`. Restart Nook to
-pick it up.
+documented at the top of `Sources/NookCore/Critter/CritterSprite.swift`. Or drop in an
+animated `critter.gif` instead: it loops in place of the sprite, with a dark background
+removed automatically. Restart Nook to pick either up.
 
 ## How it works
 

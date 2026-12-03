@@ -46,3 +46,17 @@ import Testing
         #expect(CritterSprite.load(customAt: missing) == .builtin)
     }
 }
+
+@Suite struct CritterGIFTests {
+    @Test func darkGreysAreBackgroundButColoursAndLightGreysAreNot() {
+        #expect(CritterGIF.isBackground(r: 0x0d, g: 0x0d, b: 0x0d))
+        #expect(CritterGIF.isBackground(r: 0x4b, g: 0x4b, b: 0x4b))
+        #expect(!CritterGIF.isBackground(r: 0xda, g: 0x7f, b: 0x5c))   // clay body
+        #expect(!CritterGIF.isBackground(r: 0x8e, g: 0x8e, b: 0x93))   // laptop grey
+        #expect(!CritterGIF.isBackground(r: 0x40, g: 0x10, b: 0x10))   // dark but coloured
+    }
+
+    @Test func missingFileLoadsNothing() {
+        #expect(CritterGIF.load(from: URL(fileURLWithPath: "/nonexistent/critter.gif")) == nil)
+    }
+}

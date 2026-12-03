@@ -12,7 +12,7 @@ struct ClaudeCompactView: View {
         let claude = model.claude
         let window = claude.usage?.window.flatMap { $0.isActive(at: Date()) ? $0 : nil }
         HStack(spacing: 0) {
-            PixelCritter(state: .typing, height: m.notch.height * 0.62, animate: claude.isActive)
+            PixelCritter(state: .typing, height: m.notch.height * 0.72, animate: claude.isActive)
                 .frame(width: ear, height: m.notch.height)
                 .offset(x: 4)
             Spacer(minLength: 0)
@@ -53,7 +53,7 @@ struct ClaudeToastView: View {
         let m = model.metrics
         let ear = m.toastEar
         HStack(spacing: 0) {
-            PixelCritter(state: .done, height: m.notch.height * 0.62)
+            PixelCritter(state: .done, height: m.notch.height * 0.72)
                 .frame(width: ear, height: m.notch.height)
                 .offset(x: 6)
             Spacer(minLength: 0)
