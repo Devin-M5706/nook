@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
+  actions: read   # download main's metrics as the baseline for PR comparisons
 jobs:
   build:
     runs-on: macos-15
@@ -11,6 +14,33 @@ jobs:
       - name: Build
         run: swift build
       - name: Test
-        run: ./scripts/test.sh
+        run: ./scripts/test.sh 2>&1 | tee test.log
       - name: Bundle app
-        run: ./scripts/bundle.sh release
+        run: |
+          start=$(date +%s)
+          ./scripts/bundle.sh release
+          echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+
+      # Per-PR metrics: performance, accuracy and size, sent to Datadog tagged with the
+      # PR number and compared with main in the job summary. See docs/metrics.md.
+      - name: Measure
+        run: ./scripts/measure.sh metrics.json "$BUILD_SECONDS" test.log
+      - name: Fetch main's latest metrics
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+                --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          [ -n "$run" ] && gh run download "$run" --repo "$GITHUB_REPOSITORY" -n nook-metrics -D baseline
+      - name: Report to Datadog
+        env:
+          DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          DD_SITE: ${{ vars.DD_SITE }}
+        run: ./scripts/datadog-report.sh metrics.json baseline/metrics.json
+      - name: Keep metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: nook-metrics
+          path: metrics.json
