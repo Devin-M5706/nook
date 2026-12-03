@@ -16,7 +16,8 @@ struct TraceTests {
     }
 
     @Test func separateSpansGetSeparateTraces() {
-        let a = Trace.span("test.a"), b = Trace.span("test.b")
+        let a = Trace.span("test.a")
+        let b = Trace.span("test.b")
         #expect(a.traceID != b.traceID)
         a.end(); b.end()
     }
@@ -28,7 +29,7 @@ struct TraceTests {
         #expect(OTLPExporter.endpoint(from: "http://[::1]:4318") != nil)
         #expect(OTLPExporter.endpoint(from: "https://trace.agent.datadoghq.com") == nil)
         #expect(OTLPExporter.endpoint(from: "http://localhost.evil.com:4318") == nil)
-        #expect(OTLPExporter.endpoint(from: "http://192.168.1.5:4318") == nil)
+        #expect(OTLPExporter.endpoint(from: "http://192.0.2.5:4318") == nil)
         #expect(OTLPExporter.endpoint(from: "file:///tmp/x") == nil)
         #expect(OTLPExporter.endpoint(from: "localhost:4318") == nil)
     }
