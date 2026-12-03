@@ -1,4 +1,5 @@
 import Foundation
+import NookCore
 import Observation
 import ServiceManagement
 import os
@@ -17,6 +18,13 @@ final class SettingsStore {
         static let hotkeyEnabled = "hotkeyEnabled"
         static let tapSensitivity = "tapSensitivity"
         static let tapCalibration = "tapCalibration"
+        static let pomodoroFocusMinutes = "pomodoroFocusMinutes"
+        static let pomodoroShortBreakMinutes = "pomodoroShortBreakMinutes"
+        static let pomodoroLongBreakMinutes = "pomodoroLongBreakMinutes"
+        static let pomodoroLongBreakEvery = "pomodoroLongBreakEvery"
+        static let pomodoroAutoStart = "pomodoroAutoStart"
+        static let timerSound = "timerSound"
+        static let timerRingSeconds = "timerRingSeconds"
     }
 
     /// Minutes a paused track keeps its pill. 0 = hide immediately, -1 = never hide.
@@ -41,6 +49,18 @@ final class SettingsStore {
             onChange?()
         }
     }
+    /// Pomodoro lengths, in minutes.
+    var pomodoroFocusMinutes: Int { didSet { save(pomodoroFocusMinutes, Key.pomodoroFocusMinutes) } }
+    var pomodoroShortBreakMinutes: Int { didSet { save(pomodoroShortBreakMinutes, Key.pomodoroShortBreakMinutes) } }
+    var pomodoroLongBreakMinutes: Int { didSet { save(pomodoroLongBreakMinutes, Key.pomodoroLongBreakMinutes) } }
+    /// A long break replaces the short one after this many focus sessions.
+    var pomodoroLongBreakEvery: Int { didSet { save(pomodoroLongBreakEvery, Key.pomodoroLongBreakEvery) } }
+    /// When a pomodoro phase ends, start the next one by itself.
+    var pomodoroAutoStart: Bool { didSet { save(pomodoroAutoStart, Key.pomodoroAutoStart) } }
+    /// System sound the timer rings with; "" = silent.
+    var timerSound: String { didSet { save(timerSound, Key.timerSound) } }
+    /// Seconds the timer keeps ringing unless dismissed.
+    var timerRingSeconds: Int { didSet { save(timerRingSeconds, Key.timerRingSeconds) } }
     /// Opens the calibration window (set by AppDelegate).
     @ObservationIgnored var onCalibrate: (() -> Void)?
     /// App Store build: ask for access to the Claude folder.
@@ -70,6 +90,13 @@ final class SettingsStore {
             Key.tapToSwitch: true,
             Key.hotkeyEnabled: true,
             Key.tapSensitivity: 1.0,
+            Key.pomodoroFocusMinutes: 25,
+            Key.pomodoroShortBreakMinutes: 5,
+            Key.pomodoroLongBreakMinutes: 15,
+            Key.pomodoroLongBreakEvery: 4,
+            Key.pomodoroAutoStart: false,
+            Key.timerSound: "Glass",
+            Key.timerRingSeconds: 10,
         ])
         hidePausedMinutes = defaults.integer(forKey: Key.hidePausedMinutes)
         showDeviceToasts = defaults.bool(forKey: Key.showDeviceToasts)
@@ -80,10 +107,26 @@ final class SettingsStore {
         hotkeyEnabled = defaults.bool(forKey: Key.hotkeyEnabled)
         tapSensitivity = defaults.double(forKey: Key.tapSensitivity)
         tapCalibration = defaults.data(forKey: Key.tapCalibration)
+        pomodoroFocusMinutes = defaults.integer(forKey: Key.pomodoroFocusMinutes)
+        pomodoroShortBreakMinutes = defaults.integer(forKey: Key.pomodoroShortBreakMinutes)
+        pomodoroLongBreakMinutes = defaults.integer(forKey: Key.pomodoroLongBreakMinutes)
+        pomodoroLongBreakEvery = defaults.integer(forKey: Key.pomodoroLongBreakEvery)
+        pomodoroAutoStart = defaults.bool(forKey: Key.pomodoroAutoStart)
+        timerSound = defaults.string(forKey: Key.timerSound) ?? "Glass"
+        timerRingSeconds = defaults.integer(forKey: Key.timerRingSeconds)
     }
 
     var hidePausedAfter: TimeInterval? {
         hidePausedMinutes < 0 ? nil : TimeInterval(hidePausedMinutes * 60)
+    }
+
+    /// The pomodoro settings as the engine wants them (lengths clamped to at least a minute).
+    var pomodoroConfig: PomodoroConfig {
+        PomodoroConfig(focus: TimeInterval(max(1, pomodoroFocusMinutes) * 60),
+                       shortBreak: TimeInterval(max(1, pomodoroShortBreakMinutes) * 60),
+                       longBreak: TimeInterval(max(1, pomodoroLongBreakMinutes) * 60),
+                       longBreakEvery: max(1, pomodoroLongBreakEvery),
+                       autoStartNext: pomodoroAutoStart)
     }
 
     func setLaunchAtLogin(_ on: Bool) {

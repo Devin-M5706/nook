@@ -50,20 +50,15 @@ struct IslandView: View {
             Color.clear
         case .compact:
             // Keyed by which page it shows: switching slides one out and the other in
-            // across the pill (music lives on the left, Claude on the right).
-            if model.state.compactPage == .timer {
-                TimerCompactView(model: model)
-                    .id("compact-timer")
-                    .transition(.islandPage(edge: PageDots.edge(for: .timer), reduceMotion: reduceMotion))
-            } else if model.state.compactPage == .claude {
-                ClaudeCompactView(model: model)
-                    .id("compact-claude")
-                    .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
-            } else {
-                CompactView(model: model, namespace: namespace)
-                    .id("compact-music")
-                    .transition(.islandPage(edge: PageDots.edge(for: .music), reduceMotion: reduceMotion))
+            // across the pill, in the direction of the last page switch.
+            PageSwitcher(key: model.state.compactPage ?? .music, forward: model.pageForward) { page in
+                switch page {
+                case .music: CompactView(model: model, namespace: namespace)
+                case .claude: ClaudeCompactView(model: model)
+                case .timer: TimerCompactView(model: model)
+                }
             }
+            .transition(transition)
         case .toast:
             if let alert = model.state.timerAlert {
                 TimerToastView(model: model, alert: alert)

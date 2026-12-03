@@ -1,7 +1,12 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
     @Bindable var settings: SettingsStore
+
+    /// System alert sounds in /System/Library/Sounds.
+    static let timerSounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero",
+                              "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
 
     var body: some View {
         Form {
@@ -36,6 +41,32 @@ struct SettingsView: View {
                 }
                 #endif
             }
+            Section("Timer") {
+                Stepper("Focus: \(settings.pomodoroFocusMinutes) min",
+                        value: $settings.pomodoroFocusMinutes, in: 1...120)
+                Stepper("Short break: \(settings.pomodoroShortBreakMinutes) min",
+                        value: $settings.pomodoroShortBreakMinutes, in: 1...120)
+                Stepper("Long break: \(settings.pomodoroLongBreakMinutes) min",
+                        value: $settings.pomodoroLongBreakMinutes, in: 1...120)
+                Stepper("Long break after \(settings.pomodoroLongBreakEvery) focus sessions",
+                        value: $settings.pomodoroLongBreakEvery, in: 2...8)
+                Toggle("Start the next phase automatically", isOn: $settings.pomodoroAutoStart)
+                Picker("Alarm sound", selection: $settings.timerSound) {
+                    Text("None").tag("")
+                    ForEach(Self.timerSounds, id: \.self) { Text($0).tag($0) }
+                }
+                .onChange(of: settings.timerSound) { _, name in
+                    guard !name.isEmpty else { return }
+                    (NSSound(named: NSSound.Name(name))?.copy() as? NSSound)?.play()
+                }
+                Picker("Ring for", selection: $settings.timerRingSeconds) {
+                    Text("5 seconds").tag(5)
+                    Text("10 seconds").tag(10)
+                    Text("20 seconds").tag(20)
+                    Text("30 seconds").tag(30)
+                    Text("1 minute").tag(60)
+                }
+            }
             Section("Switching pages") {
                 #if !APP_STORE
                 Toggle("Double-tap the MacBook to switch", isOn: $settings.tapToSwitch)
@@ -61,7 +92,7 @@ struct SettingsView: View {
                 }
                 #endif
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
-                Text("You can also swipe sideways with two fingers on the open island, or click the dots.")
+                Text("Three pages: Music, Claude and Timer. Each switch moves to the next one. You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notch") {

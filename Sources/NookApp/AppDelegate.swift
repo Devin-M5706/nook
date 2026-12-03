@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 import NookCore
 
-// Owned by the orchestrator (integration). Agents: don't edit this file.
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -37,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         tap = TapDetector()
 
-        model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()))
+        model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()),
+                            timer: TimerModel(defaults: .standard))
         applySettings()
         settings.onChange = { [weak self] in self?.applySettings() }
 
@@ -181,6 +181,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.showDeviceToasts = settings.showDeviceToasts
         model.toastDuration = settings.toastSeconds
         model.showClaudeFinishedToasts = settings.claudeFinishedToasts
+        model.timer.setConfig(settings.pomodoroConfig)
+        model.timer.soundName = settings.timerSound.isEmpty ? nil : settings.timerSound
+        model.timer.ringSeconds = TimeInterval(settings.timerRingSeconds)
         panel?.hoverDelay = settings.hoverDelay
         if tap != nil, panel != nil { applyInputSettings() }
     }

@@ -56,8 +56,26 @@ final class IslandModel {
     init(metrics: IslandMetrics, timer: TimerModel? = nil) {
         self.metrics = metrics
         self.timer = timer ?? TimerModel()
-        // TODO(app agent): wire timer.onActiveChange / onAlert into state.timerActive /
-        // state.timerAlert.
+        state.timerActive = self.timer.isActive
+        self.timer.onActiveChange = { [weak self] active in
+            guard let self, self.state.timerActive != active else { return }
+            withAnimation(IslandAnimation.morph) { self.state.timerActive = active }
+        }
+        // A ringing timer is a toast that stays up until the timer says it's done
+        // (ring period over, dismissed, or hovered), not for `toastDuration`.
+        self.timer.onAlert = { [weak self] alert in
+            guard let self else { return }
+            if let alert {
+                self.toastTask?.cancel()
+                withAnimation(IslandAnimation.morph) {
+                    self.state.toast = nil
+                    self.state.claudeToast = nil
+                    self.state.timerAlert = alert
+                }
+            } else if self.state.timerAlert != nil {
+                withAnimation(IslandAnimation.morph) { self.state.timerAlert = nil }
+            }
+        }
     }
 
     // MARK: Wiring (called by AppDelegate)
@@ -170,6 +188,11 @@ final class IslandModel {
 
     func setHovering(_ hovering: Bool) {
         if !hovering { state.peeking = false }
+        // Hovering a ringing timer silences it and opens on the Timer page's "Time's up".
+        if hovering, state.timerAlert != nil {
+            timer.stopRinging()
+            setPage(.timer)
+        }
         guard state.hovering != hovering else { return }
         withAnimation(IslandAnimation.morph) { state.hovering = hovering }
     }
@@ -181,13 +204,16 @@ final class IslandModel {
 
     /// For offline snapshot rendering only (no Spotify involved).
     func setPreview(artwork: NSImage?, accent: Color, hovering: Bool = false, toast: DeviceEvent? = nil,
-                    page: IslandPage = .music, claude: ClaudeSnapshot? = nil, claudeToast: ClaudeSession? = nil) {
+                    page: IslandPage = .music, claude: ClaudeSnapshot? = nil, claudeToast: ClaudeSession? = nil,
+                    timerActive: Bool = false, timerAlert: TimerAlert? = nil) {
         self.artwork = artwork
         self.accent = accent
         state.hovering = hovering
         state.toast = toast
         state.page = page
         state.claudeToast = claudeToast
+        state.timerActive = timerActive
+        state.timerAlert = timerAlert
         if let claude {
             self.claude = claude
             state.claudeActive = claude.isActive
@@ -235,7 +261,8 @@ final class IslandModel {
         switch mode {
         case .idle: modeSpan = nil
         case .compact: modeSpan = Trace.span("island.compact", attributes: ["page": .string("\(state.page)")])
-        case .toast: modeSpan = Trace.span("island.toast", attributes: ["claude": .bool(state.claudeToast != nil)])
+        case .toast: modeSpan = Trace.span("island.toast", attributes: ["claude": .bool(state.claudeToast != nil),
+                                                                      "timer": .bool(state.timerAlert != nil)])
         case .expanded: modeSpan = Trace.span("island.expanded", attributes: ["peek": .bool(state.peeking),
                                                                             "page": .string("\(state.page)")])
         }

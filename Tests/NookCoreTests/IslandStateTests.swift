@@ -97,4 +97,38 @@ private func snap(_ state: PlaybackState, running: Bool = true, track: Track? = 
         #expect(s.compactPage == nil)
         #expect(s.mode == .idle)
     }
+
+    @Test func selectedActiveTimerWins() {
+        var s = IslandState(musicVisible: true, page: .timer, claudeActive: true)
+        s.claudeAvailable = true
+        s.timerActive = true
+        #expect(s.compactPage == .timer)
+        #expect(s.mode == .compact)
+    }
+
+    @Test func inactiveTimerPageFallsBackToMusicThenClaude() {
+        var s = IslandState(musicVisible: true, page: .timer, claudeActive: true)
+        s.claudeAvailable = true
+        #expect(s.compactPage == .music)
+        s.musicVisible = false
+        #expect(s.compactPage == .claude)
+        #expect(s.page == .timer)
+        s.claudeActive = false
+        #expect(s.compactPage == nil)
+    }
+
+    @Test func emptyMusicPageFallsBackToActiveTimerBeforeClaude() {
+        var s = IslandState(musicVisible: false, page: .music, claudeActive: true)
+        s.timerActive = true
+        #expect(s.compactPage == .timer)
+        #expect(s.page == .music)
+    }
+
+    @Test func timerAlertIsAToastUnlessHovering() {
+        var s = IslandState(page: .timer)
+        s.timerAlert = TimerAlert(kind: .countdown, firedAt: Date(timeIntervalSince1970: 1000))
+        #expect(s.mode == .toast)
+        s.hovering = true
+        #expect(s.mode == .expanded)
+    }
 }

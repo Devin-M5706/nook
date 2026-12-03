@@ -37,15 +37,20 @@ enum SnapshotRenderer {
         func make(_ snap: PlayerSnapshot, artwork: NSImage? = art, hovering: Bool = false,
                   toast: DeviceEvent? = nil, output: String? = "Test AirPods Pro",
                   page: IslandPage = .music, claude: ClaudeSnapshot? = nil,
-                  claudeToast: ClaudeSession? = nil) -> IslandModel {
+                  claudeToast: ClaudeSession? = nil, timer: TimerPreview? = nil) -> IslandModel {
             let model = IslandModel(metrics: metrics)
             model.apply(snapshot: snap)
             model.apply(devices: [pods])
             model.apply(outputDeviceName: output)
+            if let timer {
+                model.timer.setPreview(engine: timer.engine, now: timer.now, alert: timer.alert)
+            }
             model.setPreview(artwork: snap.track == nil ? nil : artwork,
                              accent: snap.track == nil ? .white : accent,
                              hovering: hovering, toast: toast, page: page, claude: claude,
-                             claudeToast: claudeToast)
+                             claudeToast: claudeToast,
+                             timerActive: timer.map { $0.engine.hasStarted || $0.alert != nil } ?? false,
+                             timerAlert: hovering ? nil : timer?.alert)
             return model
         }
 
@@ -71,6 +76,16 @@ enum SnapshotRenderer {
             ("18-compact-claude-no-window", make(.notRunning, page: .claude, claude: claudeIdleNoUsage
                 .withBusy())),
             ("19-toast-claude-done", make(playing, claude: claudeBusy, claudeToast: claudeBusy.sessions[1])),
+            ("23-expanded-timer-pomodoro", make(playing, hovering: true, page: .timer, claude: claudeBusy,
+                                                timer: pomodoroMidFocus)),
+            ("24-expanded-timer-countdown-paused", make(playing, hovering: true, page: .timer,
+                                                        timer: countdownPaused)),
+            ("25-expanded-timer-stopwatch-laps", make(playing, hovering: true, page: .timer,
+                                                      timer: stopwatchLaps)),
+            ("26-expanded-timer-alert", make(playing, hovering: true, page: .timer, timer: pomodoroAlert)),
+            ("27-compact-timer", make(.notRunning, page: .timer, timer: pomodoroMidFocus)),
+            ("28-toast-timer-done", make(playing, page: .timer, timer: pomodoroAlert)),
+            ("29-expanded-music-tabs-timer-active", make(playing, hovering: true, timer: pomodoroMidFocus)),
         ]
 
         _ = write(SparkFrames(), to: outputDir.appendingPathComponent("20-spark-frames.png"))
@@ -142,6 +157,58 @@ enum SnapshotRenderer {
         ClaudeSnapshot(sessions: [
             sampleSession(4102, name: nil, project: "demo-app", busy: false, minutes: 12),
         ], usage: nil, available: true)
+    }
+
+    // MARK: Timer sample data (built through the public engine API, fixed dates)
+
+    struct TimerPreview {
+        var engine: TimerEngine
+        var now: Date
+        var alert: TimerAlert?
+    }
+
+    static let timerEpoch = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    /// Pomodoro, two focus sessions done, 11 minutes into the third (14:00 left).
+    static var pomodoroMidFocus: TimerPreview {
+        var e = TimerEngine(kind: .pomodoro)
+        var t = timerEpoch
+        // focus → break → focus → break: each phase runs to its end and is ticked over.
+        for _ in 0..<4 {
+            e.start(now: t)
+            t += e.config.length(of: e.phase)
+            _ = e.tick(now: t)
+        }
+        e.start(now: t)
+        return TimerPreview(engine: e, now: t + 11 * 60)
+    }
+
+    /// Countdown of 10:00 paused at 7:30.
+    static var countdownPaused: TimerPreview {
+        var e = TimerEngine(kind: .countdown)
+        e.setDuration(10 * 60)
+        e.start(now: timerEpoch)
+        e.pause(now: timerEpoch + 150)
+        return TimerPreview(engine: e, now: timerEpoch + 400)
+    }
+
+    /// Stopwatch running at 3:23 with three laps.
+    static var stopwatchLaps: TimerPreview {
+        var e = TimerEngine(kind: .stopwatch)
+        e.start(now: timerEpoch)
+        for t in [62.0, 125, 171] { e.lap(now: timerEpoch + t) }
+        return TimerPreview(engine: e, now: timerEpoch + 203)
+    }
+
+    /// Focus just finished; a short break is next.
+    static var pomodoroAlert: TimerPreview {
+        var e = TimerEngine(kind: .pomodoro)
+        e.start(now: timerEpoch)
+        let end = timerEpoch + e.config.focus
+        _ = e.tick(now: end)
+        let alert = TimerAlert(kind: .pomodoro, ended: .focus, next: .shortBreak,
+                               nextLength: e.config.shortBreak, firedAt: end)
+        return TimerPreview(engine: e, now: end + 2, alert: alert)
     }
 
     private static func write<V: View>(_ view: V, to url: URL) -> Bool {

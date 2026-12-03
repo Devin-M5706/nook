@@ -55,15 +55,18 @@ public struct IslandState: Equatable, Sendable {
 
     /// What the compact pill shows. The selected page stays put until it's switched
     /// again: Claude whenever Claude Code is installed, music whenever there's a track
-    /// to show. Only if the selected page has nothing at all does the other one show
-    /// (without changing the selection). nil means nothing to show.
+    /// to show, the timer whenever one is active. Only if the selected page has nothing
+    /// at all does another show (without changing the selection), in this order: music,
+    /// then an active timer, then a working Claude session. nil means nothing to show.
     public var compactPage: IslandPage? {
         switch page {
         case .claude where claudeAvailable: return .claude
         case .music where musicVisible: return .music
+        case .timer where timerActive: return .timer
         default: break
         }
         if musicVisible { return .music }
+        if timerActive { return .timer }
         if claudeActive { return .claude }
         return nil
     }
