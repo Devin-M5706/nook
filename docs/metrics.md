@@ -6,7 +6,8 @@ to Datadog as `nook.ci.*` gauges, tagged `pr:<number>`, `branch:<name>` and
 latest, so you can see a PR's effect without opening Datadog.
 
 Everything is measured on CI with synthetic inputs. Nothing comes from anyone's Mac, and
-the app itself sends nothing anywhere.
+the app itself sends nothing anywhere. (For tracing a debug build on your own Mac, see
+[tracing.md](tracing.md).)
 
 | Metric | What it is | Better |
 |---|---|---|

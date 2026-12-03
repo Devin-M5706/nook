@@ -21,6 +21,13 @@ jobs:
           ./scripts/bundle.sh release
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
+      - name: Release build has no telemetry exporter
+        run: |
+          # docs/tracing.md promises the app people install sends nothing: the OTLP
+          # exporter must exist only in debug builds.
+          if strings -a dist/Nook.app/Contents/MacOS/Nook | grep -qE "v1/traces|NOOK_OTLP_ENDPOINT"; then
+            echo "::error::The OTLP exporter is in the release build"; exit 1
+          fi
       - name: App Store edition builds without private APIs
         run: |
           ./scripts/bundle-appstore.sh 0.0.0 1

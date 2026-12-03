@@ -12,6 +12,7 @@ public final class OutputDeviceMonitor {
     public private(set) var currentName: String?
 
     private var listener: AudioObjectPropertyListenerBlock?
+    private let log = TraceLog(category: "audio")
 
     public init() {}
 
@@ -40,6 +41,10 @@ public final class OutputDeviceMonitor {
         let name = Self.defaultOutputName()
         guard name != currentName else { return }
         currentName = name
+        // The device's name can be personal ("Alex's AirPods"): log only what kind it is.
+        log.info("default output changed", ["output.airpods": .bool(Self.isAirPods(name: name)),
+                                              "output.present": .bool(name != nil)])
+        Trace.event("audio.output_changed")
         onChange?(name)
     }
 

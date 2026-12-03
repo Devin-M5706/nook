@@ -31,7 +31,7 @@ public final class SpotifyController: MediaPlayer {
     /// Seconds between resyncs while playing.
     public var resyncInterval: TimeInterval = 5
 
-    private let log = Logger(subsystem: "io.github.devin-m5706.nook", category: "spotify")
+    private let log = TraceLog(category: "spotify")
     private let runner = AppleScriptRunner()
     private var started = false
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -43,10 +43,10 @@ public final class SpotifyController: MediaPlayer {
     private var commandGeneration = 0
 
     private lazy var volumeSender = Coalescer<Int>(interval: 0.08) { [weak self] v in
-        self?.send(SpotifyScript.setVolume(v), cache: false)
+        self?.send(SpotifyScript.setVolume(v), cache: false, command: "setVolume")
     }
     private lazy var seekSender = Coalescer<TimeInterval>(interval: 0.08) { [weak self] s in
-        self?.send(SpotifyScript.seek(to: s), cache: false)
+        self?.send(SpotifyScript.seek(to: s), cache: false, command: "seek")
     }
 
     public init() {}
@@ -126,7 +126,9 @@ public final class SpotifyController: MediaPlayer {
         }
         readInFlight = true
         let generation = commandGeneration
+        let span = Trace.span("spotify.read")
         runner.run(SpotifyScript.readSource, cache: true) { [weak self] result in
+            span.end(error: Self.describe(result))
             guard let self else { return }
             self.readInFlight = false
             self.handleRead(result, generation: generation)
@@ -154,7 +156,7 @@ public final class SpotifyController: MediaPlayer {
             if automationDenied { log.info("Automation access to Spotify granted") }
             automationDenied = false
             guard let parsed = Self.parse(output, capturedAt: Date()) else {
-                log.error("Unparseable Spotify read (\(output.count) chars)")
+                log.error("Unparseable Spotify read (\(output.count) chars)", ["chars": .int(output.count)])
                 return
             }
             // A command was issued (or a slider value is waiting) since this read began:
@@ -175,9 +177,9 @@ public final class SpotifyController: MediaPlayer {
             }
             automationDenied = true
         case .compile(let code, let message):
-            log.error("AppleScript compile failed (\(code)): \(message, privacy: .public)")
+            log.error("AppleScript compile failed (\(code)): \(message)", ["applescript.code": .int(code)])
         case .execute(let code, let message):
-            log.notice("AppleScript failed (\(code)): \(message, privacy: .public)")
+            log.notice("AppleScript failed (\(code)): \(message)", ["applescript.code": .int(code)])
         }
     }
 
@@ -232,13 +234,13 @@ public final class SpotifyController: MediaPlayer {
             }
             s.capturedAt = now
         }
-        send(SpotifyScript.playPause, cache: true)
+        send(SpotifyScript.playPause, cache: true, command: "playPause")
     }
 
     public func next() {
         guard Self.isSpotifyRunning else { return }
         optimistic { s, now in s.position = 0; s.capturedAt = now }
-        send(SpotifyScript.nextTrack, cache: true)
+        send(SpotifyScript.nextTrack, cache: true, command: "nextTrack")
         // New metadata can lag the command; one extra read (not a timer loop).
         after(0.6) { $0.refresh() }
     }
@@ -246,7 +248,7 @@ public final class SpotifyController: MediaPlayer {
     public func previous() {
         guard Self.isSpotifyRunning else { return }
         optimistic { s, now in s.position = 0; s.capturedAt = now }
-        send(SpotifyScript.previousTrack, cache: true)
+        send(SpotifyScript.previousTrack, cache: true, command: "previousTrack")
         after(0.6) { $0.refresh() }
     }
 
@@ -270,13 +272,13 @@ public final class SpotifyController: MediaPlayer {
     public func toggleShuffle() {
         guard Self.isSpotifyRunning else { return }
         optimistic { s, _ in s.shuffling.toggle() }
-        send(SpotifyScript.toggleShuffle, cache: true)
+        send(SpotifyScript.toggleShuffle, cache: true, command: "toggleShuffle")
     }
 
     public func toggleRepeat() {
         guard Self.isSpotifyRunning else { return }
         optimistic { s, _ in s.repeating.toggle() }
-        send(SpotifyScript.toggleRepeat, cache: true)
+        send(SpotifyScript.toggleRepeat, cache: true, command: "toggleRepeat")
     }
 
     /// The only place Nook may launch Spotify: the user asked for it.
@@ -294,7 +296,7 @@ public final class SpotifyController: MediaPlayer {
         config.activates = true
         let log = self.log
         NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
-            if let error { log.error("Could not open Spotify: \(error.localizedDescription, privacy: .public)") }
+            if let error { log.error("Could not open Spotify: \(error.localizedDescription)") }
         }
     }
 
@@ -312,12 +314,24 @@ public final class SpotifyController: MediaPlayer {
         }
     }
 
-    private func send(_ source: String, cache: Bool) {
+    private func send(_ source: String, cache: Bool, command: String) {
         guard Self.isSpotifyRunning else { return }
+        let span = Trace.span("spotify.command", attributes: ["command": .string(command)])
         runner.run(source, cache: cache) { [weak self] result in
+            span.end(error: Self.describe(result))
             guard let self else { return }
             if case .failure(let failure) = result { self.handle(failure) }
             self.refresh()
+        }
+    }
+
+    /// A span's error text for a failed script, nil on success.
+    private nonisolated static func describe(_ result: Result<String, AppleScriptRunner.Failure>) -> String? {
+        guard case .failure(let failure) = result else { return nil }
+        switch failure {
+        case .notPermitted: return "automation not permitted (-1743)"
+        case .compile(let code, _): return "compile failed (\(code))"
+        case .execute(let code, _): return "execute failed (\(code))"
         }
     }
 
