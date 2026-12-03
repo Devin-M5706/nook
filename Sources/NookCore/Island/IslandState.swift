@@ -17,18 +17,50 @@ public struct IslandState: Equatable, Sendable {
     public var musicVisible: Bool
     public var hovering: Bool
     public var toast: DeviceEvent?
+    /// "Session finished" toast. Shares the `.toast` mode with device toasts; the most
+    /// recent one wins (the model clears the other when it sets one).
+    public var claudeToast: ClaudeSession?
+    /// Which page the expanded island shows, and which live activity compact prefers.
+    public var page: IslandPage
+    /// At least one Claude Code session is working right now.
+    public var claudeActive: Bool
+    /// Opened by a tap or hotkey rather than the cursor: stays open for a moment even
+    /// though the cursor isn't over it.
+    public var peeking: Bool = false
+    /// Claude Code is installed (its page always has something to show: the critter
+    /// and token counts), so selecting the Claude page keeps a compact pill up.
+    public var claudeAvailable: Bool = false
 
-    public init(musicVisible: Bool = false, hovering: Bool = false, toast: DeviceEvent? = nil) {
+    public init(musicVisible: Bool = false, hovering: Bool = false, toast: DeviceEvent? = nil,
+                claudeToast: ClaudeSession? = nil, page: IslandPage = .music, claudeActive: Bool = false) {
         self.musicVisible = musicVisible
         self.hovering = hovering
         self.toast = toast
+        self.claudeToast = claudeToast
+        self.page = page
+        self.claudeActive = claudeActive
     }
 
     public var mode: IslandMode {
         if hovering { return .expanded }
-        if toast != nil { return .toast }
-        if musicVisible { return .compact }
+        if toast != nil || claudeToast != nil { return .toast }
+        if compactPage != nil { return .compact }
         return .idle
+    }
+
+    /// What the compact pill shows. The selected page stays put until it's switched
+    /// again: Claude whenever Claude Code is installed, music whenever there's a track
+    /// to show. Only if the selected page has nothing at all does the other one show
+    /// (without changing the selection). nil means nothing to show.
+    public var compactPage: IslandPage? {
+        switch page {
+        case .claude where claudeAvailable: return .claude
+        case .music where musicVisible: return .music
+        default: break
+        }
+        if musicVisible { return .music }
+        if claudeActive { return .claude }
+        return nil
     }
 
     /// Whether the music pill should be showing.

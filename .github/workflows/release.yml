@@ -1,0 +1,44 @@
+name: Release
+# Push a tag like v0.2.0 and this builds Nook.app and publishes it as a GitHub Release.
+# install.sh downloads releases/latest/download/Nook.zip, so the asset name must stay Nook.zip.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Stamp version from tag
+        # v0.2.0 -> CFBundleShortVersionString 0.2.0, so About and Finder match the release.
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" Support/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_NUMBER}" Support/Info.plist
+
+      - name: Bundle app
+        run: ./scripts/bundle.sh release
+
+      - name: Check bundle
+        run: |
+          test -f dist/Nook.app/Contents/Resources/AppIcon.icns
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" dist/Nook.app/Contents/Info.plist
+          codesign --verify --deep dist/Nook.app
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/Nook.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Nook $TAG" \
+            --generate-notes \
+            --verify-tag

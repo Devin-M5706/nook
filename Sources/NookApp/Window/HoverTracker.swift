@@ -25,6 +25,8 @@ final class HoverTracker {
     var collapseDelay: TimeInterval = 0.3
     /// Extra slack around the expanded island before a leave counts.
     var collapseMargin: CGFloat = 12
+    /// Two-finger horizontal swipes over the expanded island switch pages.
+    var swipeEnabled = true
 
     /// When true (panel hidden), the tracker never expands and keeps the panel
     /// click-through.
@@ -50,6 +52,8 @@ final class HoverTracker {
 
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var scrollMonitor: Any?
+    private var swipe = SwipeRecognizer()
     private var pollTimer: Timer?
     private var expandWork: DispatchWorkItem?
     private var collapseWork: DispatchWorkItem?
@@ -82,14 +86,23 @@ final class HoverTracker {
             MainActor.assumeIsolated { self?.handleLocal(event.type) }
             return event
         }
+        // Scroll events only reach this app while the cursor is over the island (the
+        // panel is click-through everywhere else), so scrolling in other apps is
+        // never seen, let alone affected.
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            MainActor.assumeIsolated { self?.handleScroll(event) }
+            return event
+        }
         update()
     }
 
     func stop() {
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         globalMonitor = nil
         localMonitor = nil
+        scrollMonitor = nil
         stopPolling()
         cancelExpand()
         cancelCollapse()
@@ -113,7 +126,8 @@ final class HoverTracker {
 
         if model.state.hovering {
             cancelExpand()
-            if dragging || Self.contains(rect.insetBy(dx: -collapseMargin, dy: -collapseMargin), p) {
+            if dragging || model.state.peeking
+                || Self.contains(rect.insetBy(dx: -collapseMargin, dy: -collapseMargin), p) {
                 cancelCollapse()
             } else {
                 scheduleCollapse()
@@ -140,6 +154,35 @@ final class HoverTracker {
             break
         }
         update()
+    }
+
+    /// Trackpad swipe → page switch. Precise-delta gestures only (not mouse wheels),
+    /// momentum ignored, one switch per gesture, only while expanded and under the cursor.
+    private func handleScroll(_ event: NSEvent) {
+        guard swipeEnabled, !isSuspended, event.hasPreciseScrollingDeltas,
+              event.momentumPhase.isEmpty else { return }
+        let phase: SwipeRecognizer.Phase
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+            phase = .began
+        } else if event.phase.contains(.changed) {
+            phase = .changed
+        } else if event.phase.contains(.ended) || event.phase.contains(.cancelled) {
+            phase = .ended
+        } else {
+            return
+        }
+        guard phase == .ended || (model.state.hovering && Self.contains(currentRect(), NSEvent.mouseLocation)) else {
+            return
+        }
+        // Finger direction regardless of the natural-scrolling setting.
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        let dx = Double(event.scrollingDeltaX * sign)
+        let dy = Double(event.scrollingDeltaY * sign)
+        switch swipe.handle(phase: phase, dx: dx, dy: dy) {
+        case .left?: model.nextPage()
+        case .right?: model.previousPage()
+        case nil: break
+        }
     }
 
     private func currentRect() -> CGRect {
@@ -188,7 +231,7 @@ final class HoverTracker {
                 guard let self else { return }
                 self.collapseWork = nil
                 let keep = self.currentRect().insetBy(dx: -self.collapseMargin, dy: -self.collapseMargin)
-                if !self.dragging, !Self.contains(keep, NSEvent.mouseLocation) {
+                if !self.dragging, !self.model.state.peeking, !Self.contains(keep, NSEvent.mouseLocation) {
                     log.debug("collapse")
                     self.model.setHovering(false)
                 }

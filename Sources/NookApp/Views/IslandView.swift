@@ -49,13 +49,26 @@ struct IslandView: View {
         case .idle:
             Color.clear
         case .compact:
-            CompactView(model: model, namespace: namespace)
-                .transition(transition)
+            // Keyed by which page it shows: switching slides one out and the other in
+            // across the pill (music lives on the left, Claude on the right).
+            if model.state.compactPage == .claude {
+                ClaudeCompactView(model: model)
+                    .id("compact-claude")
+                    .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
+            } else {
+                CompactView(model: model, namespace: namespace)
+                    .id("compact-music")
+                    .transition(.islandPage(edge: PageDots.edge(for: .music), reduceMotion: reduceMotion))
+            }
         case .toast:
             if let toast = model.state.toast {
                 ToastView(model: model, event: toast)
                     // A new event (different device or direction) re-runs the entrance.
                     .id(toastIdentity(toast))
+                    .transition(transition)
+            } else if let done = model.state.claudeToast {
+                ClaudeToastView(model: model, session: done)
+                    .id("claude-done-\(done.pid)-\(done.updatedAt.timeIntervalSinceReferenceDate)")
                     .transition(transition)
             }
         case .expanded:

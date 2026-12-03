@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import NookCore
 
 // Owned by the orchestrator (integration). Agents: don't edit this file.
@@ -10,6 +11,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var spotify: SpotifyController!
     private var bluetooth: BluetoothMonitor!
     private var output: OutputDeviceMonitor!
+    private var claude: ClaudeMonitor!
+    private var tap: TapDetector!
+    private var hotKey: HotKey?
+    private var calibrator: TapCalibrator?
+    private var calibrationWindow: NSWindow?
     private var settings: SettingsStore!
     private var statusItem: StatusItemController!
 
@@ -23,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spotify = SpotifyController()
         bluetooth = BluetoothMonitor()
         output = OutputDeviceMonitor()
+        claude = ClaudeMonitor()
+        tap = TapDetector()
 
         model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()))
         applySettings()
@@ -54,12 +62,99 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         output.onChange = { [weak self] name in self?.model.apply(outputDeviceName: name) }
         output.start()
         model.apply(outputDeviceName: output.currentName)
+
+        claude.onChange = { [weak self] snap in self?.model.apply(claude: snap) }
+        claude.onSessionFinished = { [weak self] session in self?.model.handle(claudeFinished: session) }
+        claude.start()
+
+        // Page switching: double-tap the MacBook, ⌃⌥Space, swipe (in HoverTracker), dots.
+        tap.onDoubleTap = { [weak self] in
+            guard let self else { return }
+            // While the calibration window is up, knocks are tests, not page switches.
+            if let c = self.calibrator, self.calibrationWindow?.isVisible == true {
+                if c.isTesting { c.registerHit() }
+                return
+            }
+            // Typing and trackpad clicks shake the chassis too: ignore a "knock" that
+            // lands right after one. (Reading these timestamps needs no permission.)
+            if Self.recentInput(within: 0.6) { return }
+            self.switchPageVisibly()
+        }
+        settings.onCalibrate = { [weak self] in self?.openCalibration() }
+        tap.onAvailabilityChange = { [weak self] avail in self?.showTapStatus(avail) }
+        applyInputSettings()
+    }
+
+    /// Seconds since the last key press or click is under `seconds`.
+    private static func recentInput(within seconds: Double) -> Bool {
+        let types: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown]
+        return types.contains {
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < seconds
+        }
+    }
+
+    /// Knock or hotkey: switch page. The compact pill slides over to the other page and
+    /// stays there until the next switch; the island doesn't open.
+    private func switchPageVisibly() {
+        model.nextPage()
+    }
+
+    private func openCalibration() {
+        if calibrator == nil {
+            calibrator = TapCalibrator(tap: tap) { [weak self] config in
+                self?.settings.tapCalibration = config.flatMap { try? JSONEncoder().encode($0) }
+            }
+        }
+        if calibrationWindow == nil, let calibrator {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: TapCalibrationView(calibrator: calibrator)))
+            window.title = "Calibrate Knocks"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            calibrationWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        calibrationWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func applyInputSettings() {
+        tap.baseConfiguration = settings.tapCalibration
+            .flatMap { try? JSONDecoder().decode(DoubleTapRecognizer.Configuration.self, from: $0) }
+            ?? DoubleTapRecognizer.Configuration()
+        tap.sensitivity = settings.tapSensitivity
+        if settings.tapToSwitch {
+            if !tap.isRunning { showTapStatus(tap.start()) }
+        } else {
+            tap.stop()
+            settings.tapStatus = nil
+        }
+        if settings.hotkeyEnabled {
+            if hotKey == nil {
+                // nil if another app already owns ⌃⌥Space; the toggle then just does nothing.
+                hotKey = HotKey { [weak self] in self?.switchPageVisibly() }
+            }
+        } else {
+            hotKey?.unregister()
+            hotKey = nil
+        }
+    }
+
+    private func showTapStatus(_ avail: TapDetector.Availability) {
+        switch avail {
+        case .available: settings.tapStatus = "Working. Knock twice, quickly, beside the trackpad."
+        case .needsAdmin: settings.tapStatus = "Tap isn't available on this Mac without admin rights."
+        case .unsupported: settings.tapStatus = "This Mac has no readable motion sensor."
+        case .unknown: settings.tapStatus = "Checking the motion sensor…"
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         spotify?.stop()
         bluetooth?.stop()
         output?.stop()
+        claude?.stop()
+        tap?.stop()
+        hotKey?.unregister()
         panel?.hide()
     }
 
@@ -67,7 +162,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.hidePausedAfter = settings.hidePausedAfter
         model.showDeviceToasts = settings.showDeviceToasts
         model.toastDuration = settings.toastSeconds
+        model.showClaudeFinishedToasts = settings.claudeFinishedToasts
         panel?.hoverDelay = settings.hoverDelay
+        if tap != nil, panel != nil { applyInputSettings() }
     }
 
     private func isAnotherInstanceRunning() -> Bool {

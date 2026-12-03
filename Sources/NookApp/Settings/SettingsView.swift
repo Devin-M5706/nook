@@ -25,6 +25,35 @@ struct SettingsView: View {
                         .frame(width: 36, alignment: .trailing)
                 }
             }
+            Section("Claude Code") {
+                Toggle("Tell me when a session finishes", isOn: $settings.claudeFinishedToasts)
+            }
+            Section("Switching pages") {
+                Toggle("Double-tap the MacBook to switch", isOn: $settings.tapToSwitch)
+                if let status = settings.tapStatus {
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                }
+                LabeledContent("Knock strength needed") {
+                    Slider(value: $settings.tapSensitivity, in: 0.5...3, step: 0.25) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Text("Firm").font(.caption2)
+                    } maximumValueLabel: {
+                        Text("Light").font(.caption2)
+                    }
+                }
+                .disabled(!settings.tapToSwitch)
+                HStack {
+                    Text(settings.tapCalibration == nil ? "Using default knock settings" : "Calibrated to your knocks")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Calibrate knocks…") { settings.onCalibrate?() }
+                        .disabled(!settings.tapToSwitch)
+                }
+                Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
+                Text("You can also swipe sideways with two fingers on the open island, or click the dots.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Notch") {
                 LabeledContent("Hover before opening") {
                     Slider(value: $settings.hoverDelay, in: 0...0.6, step: 0.05) { EmptyView() }

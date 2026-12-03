@@ -31,12 +31,27 @@ through Apple Events, the same way AppleScript does.
 
 ## Install
 
-Needs macOS 14 or later on a Mac with a notch (works on other screens with a virtual one).
+Needs macOS 14 or later. Best on a Mac with a notch; other screens get a virtual one.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Devin-M5706/nook/main/install.sh | bash
+```
+
+That downloads the latest release, puts Nook.app in `/Applications` (or `~/Applications`
+if that isn't writable; no sudo), and opens it. Pin a version with
+`NOOK_VERSION=v0.2.0` before `bash`; remove everything with
+`curl -fsSL https://raw.githubusercontent.com/Devin-M5706/nook/main/install.sh | bash -s -- --uninstall`.
+The script is short and commented: [read it first](install.sh) if you like.
+
+**Or download** `Nook.zip` from [Releases](https://github.com/Devin-M5706/nook/releases/latest),
+unzip it and drag Nook.app into Applications.
+
+**Or build from source** (Xcode or just the Command Line Tools):
 
 ```bash
 git clone https://github.com/Devin-M5706/nook.git
 cd nook
-./scripts/bundle.sh          # builds dist/Nook.app (Xcode or just Command Line Tools)
+./scripts/bundle.sh          # builds dist/Nook.app
 mv dist/Nook.app /Applications/
 open /Applications/Nook.app
 ```
@@ -44,11 +59,23 @@ open /Applications/Nook.app
 First launch:
 1. macOS asks **"Nook wants to control Spotify"**. Click **Allow**. If you missed it:
    System Settings → Privacy & Security → Automation → Nook → Spotify.
-2. The build is ad-hoc signed (no paid Apple developer account), so if macOS blocks it,
-   right-click Nook.app → Open once.
+2. The build is ad-hoc signed (no paid Apple developer account). The install script and
+   source builds open without a warning; if a browser-downloaded copy is blocked, open
+   System Settings → Privacy & Security and click **Open Anyway** (or run
+   `xattr -dr com.apple.quarantine /Applications/Nook.app`).
 3. Nook lives in the menu bar (capsule icon): Settings, launch at login, Quit.
 
 If you also run Alcove or a similar app, quit it: two apps can't both own the notch.
+
+## Your own critter
+
+The Claude page has a little pixel critter that types while a session works, naps when
+nothing's running and hops when a session finishes. Swap in your own by dropping a
+`critter.json` into `~/.nook/`: a palette of single-character colours and frames drawn
+as text grids, for the states `typing`, `idle`, `sleeping` and `done`. The format is
+documented at the top of `Sources/NookCore/Critter/CritterSprite.swift`. Or drop in an
+animated `critter.gif` instead: it loops in place of the sprite, with a dark background
+removed automatically. Restart Nook to pick either up.
 
 ## How it works
 

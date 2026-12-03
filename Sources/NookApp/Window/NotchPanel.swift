@@ -30,6 +30,13 @@ final class NotchPanel {
         set { tracker.collapseDelay = max(0, newValue) }
     }
 
+    /// Two-finger horizontal trackpad swipes over the expanded island switch pages
+    /// (left → next, right → previous). On by default.
+    var swipeToSwitchPages: Bool {
+        get { tracker.swipeEnabled }
+        set { tracker.swipeEnabled = newValue }
+    }
+
     /// The panel's window, for callers that need it (e.g. snapshots).
     var window: NSPanel { panel }
 
