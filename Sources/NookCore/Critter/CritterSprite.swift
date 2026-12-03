@@ -175,7 +175,7 @@ extension CritterSprite {
                 "..oooooooo..",
                 "..okooooko..",
                 left ? ".ooooooooo.." : "..ooooooooo.",
-                left ? "..gwwwwwwg.." : "..gwwwwwwg..",
+                "..gwwwwwwg..",
                 flash ? "..gggggwgg.." : "..gggggggg..",
                 "..gggggggg..",
             ]
