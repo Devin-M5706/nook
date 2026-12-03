@@ -24,7 +24,8 @@ jobs:
         run: |
           # Every island mode and page (Music, Claude, Timer) rendered offline with sample
           # data, so reviewers can see UI changes without running the app.
-          "$(swift build --show-bin-path)/Nook" --snapshot snapshots
+          # Uses the debug binary from the Build step (no second build or resolve).
+          .build/debug/Nook --snapshot snapshots
       - name: Keep snapshots
         uses: actions/upload-artifact@v4
         with:

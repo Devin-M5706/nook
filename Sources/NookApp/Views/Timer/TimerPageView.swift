@@ -79,8 +79,13 @@ private struct TimerKindPicker: View {
 private struct TimerStatusText: View {
     let engine: TimerEngine
 
+    private var text: String {
+        if engine.isRunning { return "Running" }
+        if engine.hasStarted { return "Paused" }
+        return ""
+    }
+
     var body: some View {
-        let text = engine.isRunning ? "Running" : (engine.hasStarted ? "Paused" : "")
         Text(text)
             .font(.system(size: 10.5, weight: .medium))
             .foregroundStyle(.white.opacity(0.45))
@@ -409,6 +414,12 @@ struct PulsingBell: View {
     @Environment(\.islandSnapshotMode) private var snapshotMode
     @State private var pulsing = false
 
+    /// Rocks between ±10° while pulsing; level when still.
+    private var bellAngle: Double {
+        if reduceMotion || snapshotMode { return 0 }
+        return pulsing ? 10 : -10
+    }
+
     var body: some View {
         let still = reduceMotion || snapshotMode
         ZStack {
@@ -422,7 +433,7 @@ struct PulsingBell: View {
                 Image(systemName: "bell.fill")
                     .font(.system(size: diameter * (showRing ? 0.3 : 0.62), weight: .semibold))
                     .foregroundStyle(tint)
-                    .rotationEffect(.degrees(still ? 0 : (pulsing ? 10 : -10)), anchor: .top)
+                    .rotationEffect(.degrees(bellAngle), anchor: .top)
             }
         }
         .frame(width: diameter, height: diameter)
