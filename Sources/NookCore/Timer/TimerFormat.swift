@@ -6,7 +6,9 @@ public enum TimerFormat {
     public static func clock(_ seconds: TimeInterval, roundingUp: Bool = false) -> String {
         let clamped = seconds.isFinite ? max(0, seconds) : 0
         let total = Int(roundingUp ? clamped.rounded(.up) : clamped.rounded(.down))
-        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        let h = total / 3600
+        let m = (total % 3600) / 60
+        let s = total % 60
         func pad(_ n: Int) -> String { n < 10 ? "0\(n)" : "\(n)" }
         return h > 0 ? "\(h):\(pad(m)):\(pad(s))" : "\(m):\(pad(s))"
     }
