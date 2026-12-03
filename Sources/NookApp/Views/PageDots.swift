@@ -36,6 +36,7 @@ struct PageDots: View {
         switch page {
         case .music: return "Music"
         case .claude: return "Claude"
+        case .timer: return "Timer"
         }
     }
 

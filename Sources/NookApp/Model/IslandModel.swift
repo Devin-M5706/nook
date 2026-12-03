@@ -21,11 +21,17 @@ final class IslandModel {
     // MARK: Claude
     private(set) var claude: ClaudeSnapshot = .empty
 
+    // MARK: Timer
+    let timer: TimerModel
+
     // MARK: Island
     private(set) var state = IslandState() {
         didSet { if state.mode != oldValue.mode { traceModeChange(from: oldValue.mode) } }
     }
     var page: IslandPage { state.page }
+    /// The last page switch went forward (next, swipe left, a dot to the right). Pages
+    /// slide in from the trailing edge going forward and from the leading edge going back.
+    private(set) var pageForward = true
     var mode: IslandMode { state.mode }
     var metrics: IslandMetrics
 
@@ -47,8 +53,11 @@ final class IslandModel {
     @ObservationIgnored private var modeSpan: Span?
     @ObservationIgnored private let log = TraceLog(category: "island")
 
-    init(metrics: IslandMetrics) {
+    init(metrics: IslandMetrics, timer: TimerModel? = nil) {
         self.metrics = metrics
+        self.timer = timer ?? TimerModel()
+        // TODO(app agent): wire timer.onActiveChange / onAlert into state.timerActive /
+        // state.timerAlert.
     }
 
     // MARK: Wiring (called by AppDelegate)
@@ -109,12 +118,15 @@ final class IslandModel {
 
     // MARK: Pages
 
-    func setPage(_ page: IslandPage) {
+    /// - Parameter forward: the direction of travel; nil compares page order.
+    func setPage(_ page: IslandPage, forward: Bool? = nil) {
         guard state.page != page else { return }
+        let all = IslandPage.allCases
+        pageForward = forward ?? (all.firstIndex(of: page)! > all.firstIndex(of: state.page)!)
         withAnimation(IslandAnimation.morph) { state.page = page }
     }
 
-    func nextPage() { setPage(state.page.next) }
+    func nextPage() { setPage(state.page.next, forward: true) }
 
     /// Open the island briefly without a hover (after a tap or hotkey) so the page
     /// switch is visible. If the cursor is already over it, it's a real hover: no-op.
@@ -133,7 +145,7 @@ final class IslandModel {
             self.state.peeking = false
         }
     }
-    func previousPage() { setPage(state.page.previous) }
+    func previousPage() { setPage(state.page.previous, forward: false) }
 
     private func showToast(_ set: (inout IslandState) -> Void,
                            isCurrent: @escaping (IslandState) -> Bool,

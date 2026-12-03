@@ -30,6 +30,11 @@ public struct IslandState: Equatable, Sendable {
     /// Claude Code is installed (its page always has something to show: the critter
     /// and token counts), so selecting the Claude page keeps a compact pill up.
     public var claudeAvailable: Bool = false
+    /// A timer is running, paused part-way, or ringing: the Timer page has a live
+    /// activity to show in the compact pill.
+    public var timerActive: Bool = false
+    /// A timer finished and is ringing. Shown as a toast (mode `.toast`) until dismissed.
+    public var timerAlert: TimerAlert?
 
     public init(musicVisible: Bool = false, hovering: Bool = false, toast: DeviceEvent? = nil,
                 claudeToast: ClaudeSession? = nil, page: IslandPage = .music, claudeActive: Bool = false) {
@@ -43,7 +48,7 @@ public struct IslandState: Equatable, Sendable {
 
     public var mode: IslandMode {
         if hovering { return .expanded }
-        if toast != nil || claudeToast != nil { return .toast }
+        if toast != nil || claudeToast != nil || timerAlert != nil { return .toast }
         if compactPage != nil { return .compact }
         return .idle
     }

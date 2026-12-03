@@ -25,6 +25,9 @@ struct ExpandedView: View {
                 case .claude:
                     ClaudePageView(model: model)
                         .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
+                case .timer:
+                    TimerPageView(model: model)
+                        .transition(.islandPage(edge: PageDots.edge(for: .timer), reduceMotion: reduceMotion))
                 }
             }
             .padding(.horizontal, 22)

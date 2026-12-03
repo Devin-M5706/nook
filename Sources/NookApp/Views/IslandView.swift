@@ -51,7 +51,11 @@ struct IslandView: View {
         case .compact:
             // Keyed by which page it shows: switching slides one out and the other in
             // across the pill (music lives on the left, Claude on the right).
-            if model.state.compactPage == .claude {
+            if model.state.compactPage == .timer {
+                TimerCompactView(model: model)
+                    .id("compact-timer")
+                    .transition(.islandPage(edge: PageDots.edge(for: .timer), reduceMotion: reduceMotion))
+            } else if model.state.compactPage == .claude {
                 ClaudeCompactView(model: model)
                     .id("compact-claude")
                     .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
@@ -61,7 +65,11 @@ struct IslandView: View {
                     .transition(.islandPage(edge: PageDots.edge(for: .music), reduceMotion: reduceMotion))
             }
         case .toast:
-            if let toast = model.state.toast {
+            if let alert = model.state.timerAlert {
+                TimerToastView(model: model, alert: alert)
+                    .id("timer-alert-\(alert.firedAt.timeIntervalSinceReferenceDate)")
+                    .transition(transition)
+            } else if let toast = model.state.toast {
                 ToastView(model: model, event: toast)
                     // A new event (different device or direction) re-runs the entrance.
                     .id(toastIdentity(toast))
