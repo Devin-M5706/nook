@@ -60,9 +60,25 @@ private func taps(_ times: [TimeInterval], amp: Double = 0.3, axis: Int = 2) -> 
         #expect(events(Stream(knocks: taps([1.0]))) == 0)
     }
 
-    @Test func tripleTapIsOneEvent() {
-        #expect(events(Stream(knocks: taps([1.0, 1.2, 1.4]))) == 1)
-        #expect(events(Stream(knocks: taps([1.0, 1.18, 1.36]))) == 1)
+    @Test func tripleTapIsNotADoubleTap() {
+        // It used to fire on the first two knocks before the third landed.
+        #expect(events(Stream(knocks: taps([1.0, 1.2, 1.4]))) == 0)
+        #expect(events(Stream(knocks: taps([1.0, 1.18, 1.36]))) == 0)
+        #expect(events(Stream(knocks: taps([1.0, 1.35, 1.7]))) == 0)
+    }
+
+    @Test func longRingingKnocksStillPair() {
+        // A hard knock rings through zero many times; that must not count as extra
+        // knocks (it used to re-arm on each zero crossing and discard the pair).
+        var s = Stream(knocks: [])
+        s.motion = { t in
+            var v = 0.0
+            for k in [1.0, 1.2] where t >= k && t < k + 0.5 {
+                v += 0.18 * exp(-(t - k) / 0.07) * cos(2 * .pi * 60 * (t - k))
+            }
+            return (v, 0.5 * v, 0)
+        }
+        #expect(events(s) == 1)
     }
 
     @Test func twoTapsTooFarApartAreNothing() {
@@ -79,7 +95,7 @@ private func taps(_ times: [TimeInterval], amp: Double = 0.3, axis: Int = 2) -> 
     }
 
     @Test func lightTapsBelowThresholdAreIgnoredUnlessSensitive() {
-        let light = Stream(knocks: taps([1.0, 1.2], amp: 0.05))
+        let light = Stream(knocks: taps([1.0, 1.2], amp: 0.035))
         #expect(events(light) == 0)
         #expect(events(light, DoubleTapRecognizer.Configuration().withSensitivity(2)) == 1)
     }
