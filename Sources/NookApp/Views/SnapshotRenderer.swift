@@ -74,6 +74,8 @@ enum SnapshotRenderer {
         ]
 
         _ = write(SparkFrames(), to: outputDir.appendingPathComponent("20-spark-frames.png"))
+        _ = write(CritterSheet(sprite: .builtin), to: outputDir.appendingPathComponent("21-critter-builtin.png"))
+        _ = write(CritterSheet(sprite: Critter.sprite), to: outputDir.appendingPathComponent("22-critter-active.png"))
         print("wrote \(outputDir.appendingPathComponent("20-spark-frames.png").path)")
 
         for (name, model) in shots {
@@ -202,6 +204,29 @@ private struct SparkFrames: View {
         .padding(24)
         .background(Color.black)
         .environment(\.islandSnapshotMode, true)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Every frame of every critter state, one row per state.
+private struct CritterSheet: View {
+    let sprite: CritterSprite
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(CritterSprite.State.allCases, id: \.self) { state in
+                HStack(spacing: 14) {
+                    Text(state.rawValue).font(.system(size: 11, weight: .medium).monospaced())
+                        .foregroundStyle(.white.opacity(0.6)).frame(width: 60, alignment: .leading)
+                    ForEach(0..<sprite.animation(state).frames.count, id: \.self) { i in
+                        PixelCritter(state: state, height: 54, sprite: sprite, frozenFrame: i)
+                            .background(Color.white.opacity(0.04))
+                    }
+                }
+            }
+        }
+        .padding(20)
+        .background(Color.black)
         .environment(\.colorScheme, .dark)
     }
 }

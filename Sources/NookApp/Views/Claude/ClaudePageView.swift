@@ -37,7 +37,8 @@ private struct ClaudeHeader: View {
         let n = claude.sessions.count
         let busy = claude.busyCount
         HStack(spacing: 4) {
-            ClaudeSpark(active: busy > 0, size: 12)
+            PixelCritter(state: busy > 0 ? .typing : (n == 0 ? .sleeping : .idle), height: 22)
+                .padding(.trailing, 2)
             if n == 0 {
                 Text("No Claude Code sessions")
                     .foregroundStyle(.white.opacity(0.75))
@@ -285,7 +286,7 @@ private struct ClaudeEmptyView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.11)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                ClaudeSpark(active: false, size: 24, tint: ClaudeStyle.clay.opacity(0.7))
+                PixelCritter(state: .sleeping, height: 34)
             }
             .frame(width: 60, height: 60)
             VStack(alignment: .leading, spacing: 3) {
