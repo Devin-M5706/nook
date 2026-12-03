@@ -79,15 +79,13 @@ private struct TimerKindPicker: View {
 private struct TimerStatusText: View {
     let engine: TimerEngine
 
+    private var text: String {
+        if engine.isRunning { return "Running" }
+        if engine.hasStarted { return "Paused" }
+        return ""
+    }
+
     var body: some View {
-        let text: String
-        if engine.isRunning {
-            text = "Running"
-        } else if engine.hasStarted {
-            text = "Paused"
-        } else {
-            text = ""
-        }
         Text(text)
             .font(.system(size: 10.5, weight: .medium))
             .foregroundStyle(.white.opacity(0.45))
