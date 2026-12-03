@@ -95,6 +95,28 @@ CoreAudio ────▶ OutputDeviceMonitor ───────────�
   `system_profiler`.
 - Zero third-party dependencies. Swift Package Manager, no Xcode project.
 
+## Measured on every PR
+
+Every pull request is benchmarked in CI and the results go to Datadog as `nook.ci.*`
+metrics, tagged with the PR number, branch and commit. The job summary compares each
+number with `main`, so a change's effect is measured, not guessed. Inputs are synthetic
+and deterministic. Nothing is collected from anyone's Mac, and the app itself sends
+nothing anywhere.
+
+What it tracks: knock-detection accuracy and false positives, how fast the Claude tab
+scans transcripts, idle CPU and memory, app size, and build and test time. The full list
+is in [docs/metrics.md](docs/metrics.md).
+
+These numbers already drove a fix ([#6](https://github.com/Devin-M5706/nook/pull/6)):
+
+| Metric | Before | After |
+|---|---:|---:|
+| Double knocks recognised (`knock.detect_rate`) | 72.5% | 100% |
+| Triple knocks wrongly counted as a double | 20 / 20 | 0 / 20 |
+| False switches per minute while typing, as the app behaves | — | 0 |
+
+Baseline cost of running Nook, from CI: about 0.1% CPU and 34 MB of memory when idle.
+
 ## Develop
 
 ```bash
