@@ -10,15 +10,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var spotify: SpotifyController!
     private var bluetooth: BluetoothMonitor!
     private var output: OutputDeviceMonitor!
+    private var settings: SettingsStore!
+    private var statusItem: StatusItemController!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if isAnotherInstanceRunning() {
+            NSApp.terminate(nil)
+            return
+        }
+
+        settings = SettingsStore()
         spotify = SpotifyController()
         bluetooth = BluetoothMonitor()
         output = OutputDeviceMonitor()
-        let screen = NotchPanel.preferredScreen()
-        model = IslandModel(metrics: IslandMetrics(screen: screen))
+
+        model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()))
+        applySettings()
+        settings.onChange = { [weak self] in self?.applySettings() }
+
         panel = NotchPanel(model: model)
         panel.show()
+        statusItem = StatusItemController(settings: settings)
 
         model.attach(player: spotify)
         spotify.start()
@@ -37,8 +49,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        spotify.stop()
-        bluetooth.stop()
-        output.stop()
+        spotify?.stop()
+        bluetooth?.stop()
+        output?.stop()
+        panel?.hide()
+    }
+
+    private func applySettings() {
+        model.hidePausedAfter = settings.hidePausedAfter
+        model.showDeviceToasts = settings.showDeviceToasts
+        model.toastDuration = settings.toastSeconds
+    }
+
+    private func isAnotherInstanceRunning() -> Bool {
+        guard let id = Bundle.main.bundleIdentifier else { return false }
+        let me = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .contains { $0.processIdentifier != me }
     }
 }

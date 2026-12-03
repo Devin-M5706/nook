@@ -1,0 +1,54 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section("Music") {
+                Picker("Keep paused track in the notch", selection: $settings.hidePausedMinutes) {
+                    Text("Hide right away").tag(0)
+                    Text("1 minute").tag(1)
+                    Text("10 minutes").tag(10)
+                    Text("1 hour").tag(60)
+                    Text("Always").tag(-1)
+                }
+            }
+            Section("Devices") {
+                Toggle("Show AirPods and headphone connections", isOn: $settings.showDeviceToasts)
+                LabeledContent("Show for") {
+                    Slider(value: $settings.toastSeconds, in: 1.5...8, step: 0.5) {
+                        EmptyView()
+                    }
+                    Text("\(settings.toastSeconds, specifier: "%.1f")s")
+                        .monospacedDigit()
+                        .frame(width: 36, alignment: .trailing)
+                }
+            }
+            Section("Notch") {
+                LabeledContent("Hover before opening") {
+                    Slider(value: $settings.hoverDelay, in: 0...0.6, step: 0.05) { EmptyView() }
+                    Text("\(Int(settings.hoverDelay * 1000)) ms")
+                        .monospacedDigit()
+                        .frame(width: 52, alignment: .trailing)
+                }
+            }
+            Section("General") {
+                Toggle("Open Nook at login", isOn: Binding(
+                    get: { settings.launchAtLogin },
+                    set: { settings.setLaunchAtLogin($0) }))
+                if let err = settings.launchAtLoginError {
+                    Text(err).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                Text("Nook controls Spotify through macOS Automation. If the controls don't respond, allow Nook under System Settings → Privacy & Security → Automation → Spotify.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
