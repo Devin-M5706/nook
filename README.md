@@ -1,22 +1,85 @@
 # Nook
 
-A free, open-source notch island for MacBooks. It shows what Spotify is playing, lets
-you play, pause, skip, scrub and change volume from the notch, and pops up when your
-AirPods connect, with their battery.
+A free, open-source notch island for MacBooks. It shows what Spotify is playing, gives
+you play/pause, skip, scrub and volume right in the notch, and pops up when your AirPods
+connect, with their battery.
 
-No Spotify API key, no account, nothing to buy. Nook talks to the Spotify app on your
-Mac through Apple Events, the same way AppleScript does.
+No Spotify API key, no account, nothing to buy. Nook talks to the Spotify app on your Mac
+through Apple Events, the same way AppleScript does.
 
-> Work in progress. Full README with install steps and screenshots lands with v0.1.
+| Playing | Hover to open |
+|---|---|
+| ![Compact](docs/screenshots/2-compact-playing.png) | ![Expanded](docs/screenshots/4-expanded-playing.png) |
 
-## Build
+| AirPods connected | Disconnected |
+|---|---|
+| ![Toast](docs/screenshots/8-toast-connected.png) | ![Disconnected](docs/screenshots/11-toast-disconnected.png) |
 
-Needs macOS 14+ and Swift 6 (Xcode or just the Command Line Tools).
+*Screenshots are rendered from the real views with sample data (`Nook --snapshot <dir>`).*
+
+## What it does
+
+- **Music pill**: album art beside the notch, equaliser bars tinted from the artwork.
+  Stays for 10 minutes after you pause (configurable), then tucks away.
+- **Hover the notch** to open the player: title, artist, scrubber, previous / play-pause /
+  next, shuffle, repeat, volume, and which output you're on (AirPods battery included).
+- **AirPods and headphones**: an island toast when they connect or disconnect, with
+  battery when macOS reports it.
+- Springy, Dynamic-Island-style morphs between every state. Respects Reduce Motion.
+- Click-through everywhere except the island itself, so the menu bar still works.
+- ~0% CPU when idle: no polling while music is paused.
+
+## Install
+
+Needs macOS 14 or later on a Mac with a notch (works on other screens with a virtual one).
 
 ```bash
-./scripts/bundle.sh      # -> dist/Nook.app
-./scripts/test.sh        # unit tests
+git clone https://github.com/Devin-M5706/nook.git
+cd nook
+./scripts/bundle.sh          # builds dist/Nook.app (Xcode or just Command Line Tools)
+mv dist/Nook.app /Applications/
+open /Applications/Nook.app
 ```
+
+First launch:
+1. macOS asks **"Nook wants to control Spotify"**. Click **Allow**. If you missed it:
+   System Settings → Privacy & Security → Automation → Nook → Spotify.
+2. The build is ad-hoc signed (no paid Apple developer account), so if macOS blocks it,
+   right-click Nook.app → Open once.
+3. Nook lives in the menu bar (capsule icon): Settings, launch at login, Quit.
+
+If you also run Alcove or a similar app, quit it: two apps can't both own the notch.
+
+## How it works
+
+```
+Spotify.app ──Apple Events──▶ SpotifyController ──┐
+   └─ PlaybackStateChanged notification ──────────┤
+IOBluetooth ──▶ BluetoothMonitor + BatteryReader ─┼──▶ IslandModel ──▶ SwiftUI island
+CoreAudio ────▶ OutputDeviceMonitor ──────────────┘         ▲
+                                     NotchPanel + HoverTracker (window, hover, click-through)
+```
+
+- Spotify posts a notification on every play/pause/track change; Nook re-reads all state
+  in one AppleScript round trip. While playing it resyncs every 5 s; paused, nothing
+  runs. The scrubber interpolates locally.
+- Nook never launches Spotify on its own, only when you press "Open Spotify".
+- AirPods battery comes from IOBluetooth's battery getters, falling back to
+  `system_profiler`.
+- Zero third-party dependencies. Swift Package Manager, no Xcode project.
+
+## Develop
+
+```bash
+swift build
+./scripts/test.sh            # unit tests (Swift Testing; works with Command Line Tools)
+./scripts/bundle.sh debug    # debug .app in dist/
+.build/debug/Nook --snapshot /tmp/snaps   # render every island state to PNG
+```
+
+`Sources/NookCore` holds the testable logic and system adapters; `Sources/NookApp` holds
+the window, views and wiring. Apple Music support would be a second `MediaPlayer`
+conformer; PRs welcome.
 
 ## License
 

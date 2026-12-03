@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         panel = NotchPanel(model: model)
         panel.show()
+        panel.hoverDelay = settings.hoverDelay
         statusItem = StatusItemController(settings: settings)
 
         model.attach(player: spotify)
@@ -39,6 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.model.apply(devices: self.bluetooth.connected)
             self.model.handle(deviceEvent: event)
+        }
+        // Battery usually lands a few seconds after the connect event: refresh the
+        // device list and, if a toast for that device is still up, its battery ring.
+        bluetooth.onDevicesChanged = { [weak self] devices in
+            guard let self else { return }
+            self.model.apply(devices: devices)
+            for d in devices { self.model.updateToastDevice(d) }
         }
         bluetooth.start()
         model.apply(devices: bluetooth.connected)
@@ -59,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.hidePausedAfter = settings.hidePausedAfter
         model.showDeviceToasts = settings.showDeviceToasts
         model.toastDuration = settings.toastSeconds
+        panel?.hoverDelay = settings.hoverDelay
     }
 
     private func isAnotherInstanceRunning() -> Bool {
