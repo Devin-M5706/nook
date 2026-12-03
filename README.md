@@ -157,6 +157,11 @@ script, which takes about 200 ms; a command is one small Apple Event and returns
 
 ![Live in Datadog APM: hovering span durations for service:nook, then opening a spotify.read trace's flame graph, and the Mac's CPU, memory, disk and network metrics at the time of that trace](docs/images/datadog-live.gif)
 
+Nook's logs from the same build go to Datadog Logs under `service:nook` too. Here are the
+island's state changes, one line each (the host column is blanked out):
+
+![Datadog Log Explorer for service:nook: a histogram of log volume over the hour, then island mode changes such as "mode compact -> expanded"](docs/images/datadog-logs.png)
+
 <details>
 <summary>Service summary, resources and full-size screenshots</summary>
 
