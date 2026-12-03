@@ -1,0 +1,69 @@
+import Foundation
+import Testing
+@testable import NookCore
+
+private let track = Track(id: "spotify:track:1", title: "Song", artist: "Artist", album: "Album",
+                          artworkURL: nil, duration: 200)
+
+private func snap(_ state: PlaybackState, running: Bool = true, track: Track? = track,
+                  position: TimeInterval = 10, at: Date = Date(timeIntervalSince1970: 0)) -> PlayerSnapshot {
+    PlayerSnapshot(isRunning: running, state: state, track: track, position: position,
+                   capturedAt: at, volume: 50, shuffling: false, repeating: false)
+}
+
+@Suite struct IslandStateTests {
+    @Test func priorityIsHoverThenToastThenMusic() {
+        let device = AudioDevice(address: "aa", name: "AirPods", kind: .airpods)
+        var s = IslandState()
+        #expect(s.mode == .idle)
+        s.musicVisible = true
+        #expect(s.mode == .compact)
+        s.toast = .connected(device)
+        #expect(s.mode == .toast)
+        s.hovering = true
+        #expect(s.mode == .expanded)
+    }
+
+    @Test func playingIsAlwaysVisible() {
+        #expect(IslandState.musicVisible(snapshot: snap(.playing), pausedSince: nil,
+                                         now: Date(), hideAfter: 1))
+    }
+
+    @Test func notRunningOrNoTrackIsHidden() {
+        #expect(!IslandState.musicVisible(snapshot: snap(.playing, running: false),
+                                          pausedSince: nil, now: Date(), hideAfter: nil))
+        #expect(!IslandState.musicVisible(snapshot: snap(.playing, track: nil),
+                                          pausedSince: nil, now: Date(), hideAfter: nil))
+    }
+
+    @Test func pausedHidesAfterDelay() {
+        let t0 = Date(timeIntervalSince1970: 1000)
+        #expect(IslandState.musicVisible(snapshot: snap(.paused), pausedSince: t0,
+                                         now: t0.addingTimeInterval(59), hideAfter: 60))
+        #expect(!IslandState.musicVisible(snapshot: snap(.paused), pausedSince: t0,
+                                          now: t0.addingTimeInterval(60), hideAfter: 60))
+        #expect(IslandState.musicVisible(snapshot: snap(.paused), pausedSince: t0,
+                                         now: t0.addingTimeInterval(99999), hideAfter: nil))
+    }
+
+    @Test func livePositionAdvancesOnlyWhilePlayingAndClamps() {
+        let t0 = Date(timeIntervalSince1970: 0)
+        #expect(snap(.playing, at: t0).livePosition(at: t0.addingTimeInterval(5)) == 15)
+        #expect(snap(.paused, at: t0).livePosition(at: t0.addingTimeInterval(5)) == 10)
+        #expect(snap(.playing, at: t0).livePosition(at: t0.addingTimeInterval(1000)) == 200)
+    }
+
+    @Test func deviceKindFromName() {
+        #expect(AudioDevice.kind(forName: "Devin’s AirPods Pro") == .airpodsPro)
+        #expect(AudioDevice.kind(forName: "Devin’s AirPods #2") == .airpods)
+        #expect(AudioDevice.kind(forName: "AirPods Max") == .airpodsMax)
+        #expect(AudioDevice.kind(forName: "Powerbeats Pro") == .beats)
+        #expect(AudioDevice.kind(forName: "Keyboard") == .other)
+    }
+
+    @Test func batteryHeadlineIsLowestBud() {
+        #expect(Battery(left: 80, right: 60, caseLevel: 10).headline == 60)
+        #expect(Battery(single: 40).headline == 40)
+        #expect(Battery().headline == nil)
+    }
+}
