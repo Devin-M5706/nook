@@ -164,7 +164,7 @@ public final class BluetoothMonitor {
     private func refreshAllBatteries() async {
         let span = Trace.span("bluetooth.battery.refresh", attributes: ["devices": .int(roster.devices.count)])
         var missing: [String] = []
-        defer { span.end(["system_profiler": .bool(!missing.isEmpty)]) }
+        defer { span.end(["full_scan": .bool(!missing.isEmpty)]) }
         for d in roster.devices {
             if let device = IOBluetoothDevice(addressString: d.address),
                let b = BatteryReader.privateSelectorBattery(device) {
@@ -174,10 +174,15 @@ public final class BluetoothMonitor {
             }
         }
         guard !missing.isEmpty else { return }
-        let profiler = Trace.span("bluetooth.system_profiler", parent: span)
+        #if APP_STORE
+        // No subprocesses in the sandbox: what the private-free path couldn't read stays unknown.
+        for address in missing { roster.updateBattery(address: address, nil) }
+        #else
+        let profiler = Trace.span("bluetooth.battery.full_scan", parent: span)
         let all = await BatteryReader.systemProfilerBatteries()
         profiler.end(["devices": .int(all.count)])
         for address in missing { roster.updateBattery(address: address, all[address]) }
+        #endif
     }
 
     private func publishIfChanged() {

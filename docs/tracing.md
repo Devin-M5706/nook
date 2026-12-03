@@ -8,7 +8,7 @@ Nook records timed spans and logs for the things that can go slow or wrong while
 | `spotify.command` | A play/pause, skip, seek, volume, shuffle or repeat command (`command` attribute) |
 | `bluetooth.battery.quick_read` | The synchronous battery read when headphones connect |
 | `bluetooth.battery.read` | Each delayed battery retry after a connect (`attempt`, `found`) |
-| `bluetooth.battery.refresh` → `bluetooth.system_profiler` | The periodic battery pass, and the `system_profiler` run inside it |
+| `bluetooth.battery.refresh` → `bluetooth.battery.full_scan` | The periodic battery pass, and the `system_profiler` run inside it (not in the App Store edition, which has no battery reads) |
 | `artwork.fetch` | Downloading album art (`http.host`, `http.status_code`, `bytes`) |
 | `island.compact` / `island.toast` / `island.expanded` | How long the island stayed in each state |
 | `bluetooth.connected`, `bluetooth.disconnected`, `audio.output_changed` | Point events |
