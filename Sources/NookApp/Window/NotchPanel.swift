@@ -1,15 +1,55 @@
 import AppKit
+import Observation
 import SwiftUI
 import NookCore
 
-// STUB — owned by the Window agent. Keep the API below (AppDelegate calls it).
-
+/// Owns the island's window: a transparent, non-activating panel pinned to the top
+/// centre of the notched screen, click-through everywhere except the island itself.
 @MainActor
 final class NotchPanel {
     private let model: IslandModel
+    private let panel: IslandPanel
+    private let hosting: FirstMouseHostingView
+    private var tracker: HoverTracker!
+
+    private var screen: NSScreen
+    private var isShown = false
+    private var isFullscreenSuppressed = false
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var fullscreenRecheck: DispatchWorkItem?
+
+    /// Intent delay before hovering the notch expands the island (seconds).
+    var hoverDelay: TimeInterval {
+        get { tracker.hoverDelay }
+        set { tracker.hoverDelay = max(0, newValue) }
+    }
+
+    /// Grace period before the island collapses after the cursor leaves (seconds).
+    var collapseDelay: TimeInterval {
+        get { tracker.collapseDelay }
+        set { tracker.collapseDelay = max(0, newValue) }
+    }
+
+    /// The panel's window, for callers that need it (e.g. snapshots).
+    var window: NSPanel { panel }
 
     init(model: IslandModel) {
         self.model = model
+        self.screen = Self.preferredScreen()
+
+        let size = IslandMetrics.panelSize
+        panel = IslandPanel(contentRect: CGRect(origin: .zero, size: size))
+        hosting = FirstMouseHostingView(rootView: IslandView(model: model))
+        hosting.sizingOptions = []
+        hosting.frame = CGRect(origin: .zero, size: size)
+        hosting.autoresizingMask = [.width, .height]
+        panel.contentView = hosting
+
+        tracker = HoverTracker(
+            model: model,
+            screenFrame: { [weak self] in self?.screen.frame ?? .zero },
+            setAcceptsMouse: { [weak self] accepts in self?.panel.ignoresMouseEvents = !accepts }
+        )
     }
 
     /// The screen with a notch if there is one, else the main screen.
@@ -17,6 +57,154 @@ final class NotchPanel {
         NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main ?? NSScreen.screens[0]
     }
 
-    func show() {}
-    func hide() {}
+    func show() {
+        guard !isShown else { return }
+        isShown = true
+        place()
+        installObservers()
+        observeModel()
+        tracker.start()
+        refreshFullscreen()
+        applyVisibility()
+    }
+
+    func hide() {
+        guard isShown else { return }
+        isShown = false
+        tracker.stop()
+        for (center, token) in observers { center.removeObserver(token) }
+        observers.removeAll()
+        fullscreenRecheck?.cancel()
+        fullscreenRecheck = nil
+        panel.orderOut(nil)
+    }
+
+    // MARK: Placement
+
+    private func place() {
+        screen = Self.preferredScreen()
+        model.setMetrics(IslandMetrics(screen: screen))
+        let size = IslandMetrics.panelSize
+        let frame = screen.frame
+        let origin = CGPoint(x: (frame.midX - size.width / 2).rounded(),
+                             y: frame.maxY - size.height)
+        panel.setFrame(CGRect(origin: origin, size: size), display: true)
+    }
+
+    // MARK: Visibility
+
+    private func applyVisibility() {
+        guard isShown else { return }
+        let visible = !isFullscreenSuppressed || model.state.musicVisible
+        if visible {
+            if !panel.isVisible { panel.orderFrontRegardless() }
+            tracker.isSuspended = false
+        } else {
+            tracker.isSuspended = true
+            if panel.isVisible { panel.orderOut(nil) }
+        }
+    }
+
+    private func refreshFullscreen() {
+        isFullscreenSuppressed = FullscreenDetector.isFullscreenApp(on: screen)
+        applyVisibility()
+    }
+
+    /// Space switches animate; the window list settles a moment after the notification.
+    private func refreshFullscreenSoon() {
+        refreshFullscreen()
+        fullscreenRecheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.refreshFullscreen() }
+        }
+        fullscreenRecheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    // MARK: Observation
+
+    private func installObservers() {
+        let center = NotificationCenter.default
+        let ws = NSWorkspace.shared.notificationCenter
+
+        observers.append((center, center.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isShown else { return }
+                self.place()
+                self.refreshFullscreenSoon()
+                self.tracker.update()
+            }
+        }))
+
+        for name in [NSWorkspace.activeSpaceDidChangeNotification,
+                     NSWorkspace.didActivateApplicationNotification] {
+            observers.append((ws, ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isShown else { return }
+                    self.refreshFullscreenSoon()
+                }
+            }))
+        }
+    }
+
+    /// Re-check visibility when music starts/stops and re-hit-test when the island
+    /// changes shape under a still cursor (e.g. a toast appears).
+    private func observeModel() {
+        guard isShown else { return }
+        withObservationTracking {
+            _ = model.state
+            _ = model.metrics
+        } onChange: { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.isShown else { return }
+                    self.applyVisibility()
+                    self.tracker.update()
+                    self.observeModel()
+                }
+            }
+        }
+    }
+}
+
+/// Borderless, non-activating, transparent, above the menu bar, on every Space.
+final class IslandPanel: NSPanel {
+    init(contentRect: CGRect) {
+        super.init(contentRect: contentRect,
+                   styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered,
+                   defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        // Set before `level`: assigning isFloatingPanel resets the level to .floating.
+        isFloatingPanel = true
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        isMovable = false
+        isMovableByWindowBackground = false
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = true
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        ignoresMouseEvents = true
+        acceptsMouseMovedEvents = true
+    }
+
+    /// Key only when a control truly needs it (becomesKeyOnlyIfNeeded); being a
+    /// non-activating panel, even then the user's app stays active.
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    /// Don't let AppKit push the window below the menu bar; it belongs over the notch.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+}
+
+/// Lets the first click on an inactive app's panel act on the control under it.
+final class FirstMouseHostingView: NSHostingView<IslandView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
