@@ -22,7 +22,9 @@ final class IslandModel {
     private(set) var claude: ClaudeSnapshot = .empty
 
     // MARK: Island
-    private(set) var state = IslandState()
+    private(set) var state = IslandState() {
+        didSet { if state.mode != oldValue.mode { traceModeChange(from: oldValue.mode) } }
+    }
     var page: IslandPage { state.page }
     var mode: IslandMode { state.mode }
     var metrics: IslandMetrics
@@ -40,6 +42,10 @@ final class IslandModel {
     @ObservationIgnored private var peekTask: Task<Void, Never>?
     @ObservationIgnored private var pauseTimer: Task<Void, Never>?
     @ObservationIgnored private var artworkURL: URL?
+    /// Open while the island shows anything but idle, so traces show how long each
+    /// expanded / toast / compact stretch lasted.
+    @ObservationIgnored private var modeSpan: Span?
+    @ObservationIgnored private let log = TraceLog(category: "island")
 
     init(metrics: IslandMetrics) {
         self.metrics = metrics
@@ -206,6 +212,20 @@ final class IslandModel {
             try? await Task.sleep(for: .seconds(max(0.1, remaining)))
             guard !Task.isCancelled else { return }
             self?.refreshMusicVisibility()
+        }
+    }
+
+    private func traceModeChange(from old: IslandMode) {
+        modeSpan?.end()
+        let mode = state.mode
+        log.debug("mode \(old) -> \(mode)", ["island.mode": .string("\(mode)"),
+                                               "island.previous_mode": .string("\(old)")])
+        switch mode {
+        case .idle: modeSpan = nil
+        case .compact: modeSpan = Trace.span("island.compact", attributes: ["page": .string("\(state.page)")])
+        case .toast: modeSpan = Trace.span("island.toast", attributes: ["claude": .bool(state.claudeToast != nil)])
+        case .expanded: modeSpan = Trace.span("island.expanded", attributes: ["peek": .bool(state.peeking),
+                                                                            "page": .string("\(state.page)")])
         }
     }
 

@@ -5,7 +5,7 @@ import os
 // IOBluetooth connect notifications + per-device disconnect notifications, filtered to
 // audio devices (headphones/speakers by device class, or AirPods/Beats by name).
 
-private let log = Logger(subsystem: "app.nook", category: "bluetooth")
+private let log = TraceLog(category: "bluetooth")
 
 @MainActor
 public final class BluetoothMonitor {
@@ -55,7 +55,7 @@ public final class BluetoothMonitor {
             forConnectNotifications: observer,
             selector: #selector(NotificationObserver.deviceConnected(_:device:)))
         updateRefreshTimer()
-        log.info("bluetooth monitor started, \(self.connected.count, privacy: .public) audio device(s) connected")
+        log.info("bluetooth monitor started, \(self.connected.count) audio device(s) connected", ["devices": .int(self.connected.count)])
     }
 
     public func stop() {
@@ -83,9 +83,13 @@ public final class BluetoothMonitor {
             watchDisconnect(device, address: audio.address)
         }
         guard isNew else { return }
-        log.info("audio device connected (\(audio.kind.rawValue, privacy: .public))")
+        log.info("audio device connected (\(audio.kind.rawValue))", ["device.kind": .string(audio.kind.rawValue)])
+        Trace.event("bluetooth.connected")
         // Try the cheap private-selector read synchronously so the toast can carry a level.
-        if let b = BatteryReader.privateSelectorBattery(device) {
+        let quick = Trace.span("bluetooth.battery.quick_read")
+        let level = BatteryReader.privateSelectorBattery(device)
+        quick.end(["found": .bool(level != nil)])
+        if let b = level {
             roster.updateBattery(address: audio.address, b)
         }
         let current = connected.first { $0.address == audio.address } ?? audio
@@ -100,7 +104,8 @@ public final class BluetoothMonitor {
         disconnectNotes.removeValue(forKey: address)?.unregister()
         retryTasks.removeValue(forKey: address)?.cancel()
         guard let gone = roster.disconnect(address: address) else { return }
-        log.info("audio device disconnected (\(gone.kind.rawValue, privacy: .public))")
+        log.info("audio device disconnected (\(gone.kind.rawValue))", ["device.kind": .string(gone.kind.rawValue)])
+        Trace.event("bluetooth.disconnected")
         onEvent?(.disconnected(gone))
         updateRefreshTimer()
     }
@@ -119,14 +124,16 @@ public final class BluetoothMonitor {
         retryTasks[address]?.cancel()
         retryTasks[address] = Task { [weak self] in
             var elapsed: TimeInterval = 0
-            for delay in [0] + Self.batteryRetryDelays {
+            for (attempt, delay) in ([0] + Self.batteryRetryDelays).enumerated() {
                 if delay > elapsed {
                     try? await Task.sleep(nanoseconds: UInt64((delay - elapsed) * 1_000_000_000))
                     elapsed = delay
                 }
                 if Task.isCancelled { return }
                 guard let self, self.roster.contains(address) else { return }
+                let span = Trace.span("bluetooth.battery.read", attributes: ["attempt": .int(attempt)])
                 let b = await BatteryReader.battery(forAddress: address)
+                span.end(["found": .bool(b != nil)])
                 if Task.isCancelled { return }
                 self.roster.updateBattery(address: address, b)
             }
@@ -155,7 +162,9 @@ public final class BluetoothMonitor {
     /// One pass over every connected device: private selectors first, then a single
     /// system_profiler run for whichever devices those didn't cover.
     private func refreshAllBatteries() async {
+        let span = Trace.span("bluetooth.battery.refresh", attributes: ["devices": .int(roster.devices.count)])
         var missing: [String] = []
+        defer { span.end(["system_profiler": .bool(!missing.isEmpty)]) }
         for d in roster.devices {
             if let device = IOBluetoothDevice(addressString: d.address),
                let b = BatteryReader.privateSelectorBattery(device) {
@@ -165,7 +174,9 @@ public final class BluetoothMonitor {
             }
         }
         guard !missing.isEmpty else { return }
+        let profiler = Trace.span("bluetooth.system_profiler", parent: span)
         let all = await BatteryReader.systemProfilerBatteries()
+        profiler.end(["devices": .int(all.count)])
         for address in missing { roster.updateBattery(address: address, all[address]) }
     }
 

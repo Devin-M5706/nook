@@ -40,11 +40,22 @@ public final class ArtworkLoader {
 
         let session = self.session
         let task = Task<NSImage?, Never> { @MainActor in
+            let span = Trace.span("artwork.fetch", attributes: ["http.host": .string(url.host ?? "")])
             do {
                 let (data, response) = try await session.data(from: url)
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
-                return NSImage(data: data)
+                var attrs: [String: TraceValue] = ["bytes": .int(data.count)]
+                if let http = response as? HTTPURLResponse {
+                    attrs["http.status_code"] = .int(http.statusCode)
+                    if !(200..<300).contains(http.statusCode) {
+                        span.end(attrs, error: "HTTP \(http.statusCode)")
+                        return nil
+                    }
+                }
+                let image = NSImage(data: data)
+                span.end(attrs, error: image == nil ? "undecodable image" : nil)
+                return image
             } catch {
+                span.end(error: (error as NSError).domain + " \((error as NSError).code)")
                 return nil
             }
         }
