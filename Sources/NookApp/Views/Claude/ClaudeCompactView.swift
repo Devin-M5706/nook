@@ -12,7 +12,7 @@ struct ClaudeCompactView: View {
         let claude = model.claude
         let window = claude.usage?.window.flatMap { $0.isActive(at: Date()) ? $0 : nil }
         HStack(spacing: 0) {
-            PixelCritter(state: .typing, height: m.notch.height * 0.72, animate: claude.isActive)
+            PixelCritter(state: .typing, height: m.notch.height * 0.72)
                 .frame(width: ear, height: m.notch.height)
                 .offset(x: 4)
             Spacer(minLength: 0)
@@ -22,7 +22,12 @@ struct ClaudeCompactView: View {
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(ClaudeStyle.clayLight)
                         .contentTransition(.numericText())
-                } else {
+                } else if !claude.isActive, let today = claude.usage?.today, today.total > 0 {
+                    // Idle with no current window: today's total, dimmer.
+                    Text(TokenFormat.tokens(today.total))
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(ClaudeStyle.clayLight.opacity(0.7))
+                } else if claude.isActive {
                     HStack(spacing: 2) {
                         Text("\(claude.busyCount)")
                             .font(.system(size: 12, weight: .bold).monospacedDigit())

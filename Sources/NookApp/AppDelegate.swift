@@ -75,6 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if c.isTesting { c.registerHit() }
                 return
             }
+            // Typing and trackpad clicks shake the chassis too: ignore a "knock" that
+            // lands right after one. (Reading these timestamps needs no permission.)
+            if Self.recentInput(within: 0.6) { return }
             self.switchPageVisibly()
         }
         settings.onCalibrate = { [weak self] in self?.openCalibration() }
@@ -82,10 +85,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyInputSettings()
     }
 
-    /// Knock or hotkey: switch page and pop the island open briefly so you see it.
+    /// Seconds since the last key press or click is under `seconds`.
+    private static func recentInput(within seconds: Double) -> Bool {
+        let types: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown]
+        return types.contains {
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < seconds
+        }
+    }
+
+    /// Knock or hotkey: switch page. The compact pill slides over to the other page and
+    /// stays there until the next switch; the island doesn't open.
     private func switchPageVisibly() {
         model.nextPage()
-        model.peek()
     }
 
     private func openCalibration() {

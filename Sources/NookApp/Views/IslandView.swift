@@ -49,15 +49,16 @@ struct IslandView: View {
         case .idle:
             Color.clear
         case .compact:
-            // Keyed by which activity it shows, so music <-> Claude blur-swaps.
+            // Keyed by which page it shows: switching slides one out and the other in
+            // across the pill (music lives on the left, Claude on the right).
             if model.state.compactPage == .claude {
                 ClaudeCompactView(model: model)
                     .id("compact-claude")
-                    .transition(transition)
+                    .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
             } else {
                 CompactView(model: model, namespace: namespace)
                     .id("compact-music")
-                    .transition(transition)
+                    .transition(.islandPage(edge: PageDots.edge(for: .music), reduceMotion: reduceMotion))
             }
         case .toast:
             if let toast = model.state.toast {

@@ -67,3 +67,34 @@ private func snap(_ state: PlaybackState, running: Bool = true, track: Track? = 
         #expect(Battery().headline == nil)
     }
 }
+
+@Suite struct CompactPageTests {
+    @Test func selectedClaudePageStaysEvenWhenIdleAndMusicPlays() {
+        var s = IslandState(musicVisible: true, page: .claude)
+        s.claudeAvailable = true
+        #expect(s.compactPage == .claude)
+        #expect(s.mode == .compact)
+    }
+
+    @Test func selectedMusicPageStaysWhileClaudeWorks() {
+        var s = IslandState(musicVisible: true, page: .music, claudeActive: true)
+        s.claudeAvailable = true
+        #expect(s.compactPage == .music)
+    }
+
+    @Test func emptySelectedPageFallsBackWithoutChangingSelection() {
+        var s = IslandState(musicVisible: false, page: .music, claudeActive: true)
+        s.claudeAvailable = true
+        #expect(s.compactPage == .claude)
+        #expect(s.page == .music)
+        var noClaude = IslandState(musicVisible: true, page: .claude)
+        noClaude.claudeAvailable = false
+        #expect(noClaude.compactPage == .music)
+    }
+
+    @Test func nothingToShowIsIdle() {
+        let s = IslandState(page: .music)
+        #expect(s.compactPage == nil)
+        #expect(s.mode == .idle)
+    }
+}

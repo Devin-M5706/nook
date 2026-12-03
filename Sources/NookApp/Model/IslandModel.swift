@@ -84,8 +84,11 @@ final class IslandModel {
 
     func apply(claude new: ClaudeSnapshot) {
         claude = new
-        if state.claudeActive != new.isActive {
-            withAnimation(IslandAnimation.morph) { state.claudeActive = new.isActive }
+        if state.claudeActive != new.isActive || state.claudeAvailable != new.available {
+            withAnimation(IslandAnimation.morph) {
+                state.claudeActive = new.isActive
+                state.claudeAvailable = new.available
+            }
         }
     }
 
@@ -170,6 +173,7 @@ final class IslandModel {
         if let claude {
             self.claude = claude
             state.claudeActive = claude.isActive
+            state.claudeAvailable = claude.available
         }
     }
 

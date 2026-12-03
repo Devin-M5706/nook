@@ -27,6 +27,9 @@ public struct IslandState: Equatable, Sendable {
     /// Opened by a tap or hotkey rather than the cursor: stays open for a moment even
     /// though the cursor isn't over it.
     public var peeking: Bool = false
+    /// Claude Code is installed (its page always has something to show: the critter
+    /// and token counts), so selecting the Claude page keeps a compact pill up.
+    public var claudeAvailable: Bool = false
 
     public init(musicVisible: Bool = false, hovering: Bool = false, toast: DeviceEvent? = nil,
                 claudeToast: ClaudeSession? = nil, page: IslandPage = .music, claudeActive: Bool = false) {
@@ -41,15 +44,17 @@ public struct IslandState: Equatable, Sendable {
     public var mode: IslandMode {
         if hovering { return .expanded }
         if toast != nil || claudeToast != nil { return .toast }
-        if musicVisible || claudeActive { return .compact }
+        if compactPage != nil { return .compact }
         return .idle
     }
 
-    /// What the compact pill shows: the active page's activity if it has one, else
-    /// whichever has something to show. nil when not compact-worthy.
+    /// What the compact pill shows. The selected page stays put until it's switched
+    /// again: Claude whenever Claude Code is installed, music whenever there's a track
+    /// to show. Only if the selected page has nothing at all does the other one show
+    /// (without changing the selection). nil means nothing to show.
     public var compactPage: IslandPage? {
         switch page {
-        case .claude where claudeActive: return .claude
+        case .claude where claudeAvailable: return .claude
         case .music where musicVisible: return .music
         default: break
         }
