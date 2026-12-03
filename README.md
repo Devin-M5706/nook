@@ -126,6 +126,12 @@ swift build
 .build/debug/Nook --snapshot /tmp/snaps   # render every island state to PNG
 ```
 
+**Runtime tracing.** Nook records spans and logs for Spotify Apple Events, battery reads,
+artwork fetches and island state changes, in the unified log on every build. A debug build
+can also send them to a Datadog Agent on your Mac, where they show up in APM and Logs as
+`service:nook`. Release builds don't contain that exporter. Setup is in
+[docs/tracing.md](docs/tracing.md).
+
 `Sources/NookCore` holds the testable logic and system adapters; `Sources/NookApp` holds
 the window, views and wiring. Apple Music support would be a second `MediaPlayer`
 conformer; PRs welcome.

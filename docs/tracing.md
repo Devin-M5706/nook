@@ -24,10 +24,11 @@ whether the new output is AirPods.
 Everything goes to Apple's unified log and signposts. Nothing leaves the Mac.
 
 ```bash
-log stream --level debug --predicate 'subsystem == "io.github.devin-m5706.nook"'
+/usr/bin/log stream --level debug --predicate 'subsystem == "io.github.devin-m5706.nook"'
 ```
 
-Or filter Console.app on that subsystem. For a timeline, open Instruments, choose the
+Use the full path: zsh has a builtin `log` that hides the system one. Or filter Console.app
+on that subsystem. For a timeline, open Instruments, choose the
 **os_signpost** (or Points of Interest) instrument, and attach to Nook.
 
 ## In Datadog, debug builds only
@@ -55,27 +56,36 @@ otlp_config:
     enabled: true
 ```
 
-Restart the Agent (its menu bar app has Restart).
+Both `logs_enabled` and `otlp_config.logs.enabled` are needed for logs; traces are on as
+soon as the receiver is. Then restart the Agent:
+
+```bash
+sudo launchctl kickstart -k system/com.datadoghq.agent
+```
+
+Check it's listening: `curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" --data '{"resourceSpans":[]}' http://localhost:4318/v1/traces` prints `200`.
 
 ### 2. Run a debug build of Nook pointed at it
 
-Quit the installed Nook first: only one copy runs at a time.
-
-Straight from the build folder:
-
-```bash
-swift build && NOOK_OTLP_ENDPOINT=http://localhost:4318 .build/debug/Nook
-```
-
-Or as an app bundle, which keeps its Automation permission between launches:
+Quit the installed Nook first: only one copy runs at a time. Then build a debug app bundle
+and open it with the endpoint set:
 
 ```bash
 ./scripts/bundle.sh debug
-defaults write io.github.devin-m5706.nook NookOTLPEndpoint http://localhost:4318
-open dist/Nook.app
+open -n --env NOOK_OTLP_ENDPOINT=http://localhost:4318 "$PWD/dist/Nook.app"
 ```
 
-Turn it off again with `defaults delete io.github.devin-m5706.nook NookOTLPEndpoint`.
+It has to be opened this way:
+
+- **As a bundle, through `open`.** Running `.build/debug/Nook` or the executable inside
+  the bundle from a terminal makes the terminal responsible for Nook's Bluetooth access,
+  and macOS kills Nook for it (`__TCC_CRASHING_DUE_TO_PRIVACY_VIOLATION__`).
+- **With `-n` and the full path.** Plain `open dist/Nook.app` can start the installed
+  `/Applications/Nook.app` instead, since both have the same bundle ID; that one is a
+  release build with no exporter.
+
+The debug build is signed separately from the installed one, so macOS may ask again for
+Automation access to Spotify.
 
 Nook logs `OTLP export on: …` when it starts exporting, and `OTLP export … failed` once
 if the Agent isn't listening. Spans and logs are sent in batches every 2 seconds. If the
