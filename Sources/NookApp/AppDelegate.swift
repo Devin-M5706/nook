@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import NookCore
 
 // Owned by the orchestrator (integration). Agents: don't edit this file.
@@ -13,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var claude: ClaudeMonitor!
     private var tap: TapDetector!
     private var hotKey: HotKey?
+    private var calibrator: TapCalibrator?
+    private var calibrationWindow: NSWindow?
     private var settings: SettingsStore!
     private var statusItem: StatusItemController!
 
@@ -65,7 +68,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claude.start()
 
         // Page switching: double-tap the MacBook, ⌃⌥Space, swipe (in HoverTracker), dots.
-        tap.onDoubleTap = { [weak self] in self?.switchPageVisibly() }
+        tap.onDoubleTap = { [weak self] in
+            guard let self else { return }
+            // While the calibration window is up, knocks are tests, not page switches.
+            if let c = self.calibrator, self.calibrationWindow?.isVisible == true {
+                if c.isTesting { c.registerHit() }
+                return
+            }
+            self.switchPageVisibly()
+        }
+        settings.onCalibrate = { [weak self] in self?.openCalibration() }
         tap.onAvailabilityChange = { [weak self] avail in self?.showTapStatus(avail) }
         applyInputSettings()
     }
@@ -76,7 +88,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.peek()
     }
 
+    private func openCalibration() {
+        if calibrator == nil {
+            calibrator = TapCalibrator(tap: tap) { [weak self] config in
+                self?.settings.tapCalibration = config.flatMap { try? JSONEncoder().encode($0) }
+            }
+        }
+        if calibrationWindow == nil, let calibrator {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: TapCalibrationView(calibrator: calibrator)))
+            window.title = "Calibrate Knocks"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            calibrationWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        calibrationWindow?.makeKeyAndOrderFront(nil)
+    }
+
     private func applyInputSettings() {
+        tap.baseConfiguration = settings.tapCalibration
+            .flatMap { try? JSONDecoder().decode(DoubleTapRecognizer.Configuration.self, from: $0) }
+            ?? DoubleTapRecognizer.Configuration()
         tap.sensitivity = settings.tapSensitivity
         if settings.tapToSwitch {
             if !tap.isRunning { showTapStatus(tap.start()) }

@@ -43,6 +43,13 @@ struct SettingsView: View {
                     }
                 }
                 .disabled(!settings.tapToSwitch)
+                HStack {
+                    Text(settings.tapCalibration == nil ? "Using default knock settings" : "Calibrated to your knocks")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Calibrate knocks…") { settings.onCalibrate?() }
+                        .disabled(!settings.tapToSwitch)
+                }
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
                 Text("You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)

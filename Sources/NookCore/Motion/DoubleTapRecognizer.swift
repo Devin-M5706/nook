@@ -146,6 +146,9 @@ public struct DoubleTapRecognizer: Sendable {
     }
 }
 
+// Synthesised here: Codable synthesis only works in the type's own file.
+extension DoubleTapRecognizer.Configuration: Codable {}
+
 /// Decodes the Apple Silicon SPU accelerometer's HID input report.
 ///
 /// Verified on a MacBook (macOS 26.6, product 0x8104, usage page 0xFF00 / usage 3):

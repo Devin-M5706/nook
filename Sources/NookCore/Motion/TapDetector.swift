@@ -40,7 +40,21 @@ public final class TapDetector {
     /// Tap sensitivity: 1 is the default, > 1 registers lighter taps (more false
     /// positives), < 1 needs firmer taps. Safe to change while running.
     public var sensitivity: Double = 1 {
-        didSet { recognizer.configuration = DoubleTapRecognizer.Configuration().withSensitivity(sensitivity) }
+        didSet { applyConfiguration() }
+    }
+
+    /// Thresholds and timings before `sensitivity` scales them: the defaults, or the
+    /// result of `TapCalibration`. Safe to change while running.
+    public var baseConfiguration = DoubleTapRecognizer.Configuration() {
+        didSet { applyConfiguration() }
+    }
+
+    /// Every accelerometer sample, on the main actor (~200/s). For calibration only:
+    /// leave nil otherwise.
+    public var onSample: ((AccelerationSample) -> Void)?
+
+    private func applyConfiguration() {
+        recognizer.configuration = baseConfiguration.withSensitivity(sensitivity)
     }
 
     /// Requested sensor period in microseconds. Measured: 5000 → ~200 reports/s.
@@ -185,7 +199,9 @@ public final class TapDetector {
         let t = Double(timestamp) * ticksToSeconds
         if lastReport == 0 { firstReport() }
         lastReport = t
-        if recognizer.process(AccelerationSample(time: t, x: a.x, y: a.y, z: a.z)) {
+        let sample = AccelerationSample(time: t, x: a.x, y: a.y, z: a.z)
+        onSample?(sample)
+        if recognizer.process(sample) {
             log.info("double tap")
             onDoubleTap?()
         }

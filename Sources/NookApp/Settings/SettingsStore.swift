@@ -16,6 +16,7 @@ final class SettingsStore {
         static let tapToSwitch = "tapToSwitch"
         static let hotkeyEnabled = "hotkeyEnabled"
         static let tapSensitivity = "tapSensitivity"
+        static let tapCalibration = "tapCalibration"
     }
 
     /// Minutes a paused track keeps its pill. 0 = hide immediately, -1 = never hide.
@@ -32,6 +33,16 @@ final class SettingsStore {
     var hotkeyEnabled: Bool { didSet { save(hotkeyEnabled, Key.hotkeyEnabled) } }
     /// 1 = default; higher registers lighter knocks.
     var tapSensitivity: Double { didSet { save(tapSensitivity, Key.tapSensitivity) } }
+    /// Encoded `DoubleTapRecognizer.Configuration` from "Calibrate knocks"; nil = defaults.
+    var tapCalibration: Data? {
+        didSet {
+            if let tapCalibration { defaults.set(tapCalibration, forKey: Key.tapCalibration) }
+            else { defaults.removeObject(forKey: Key.tapCalibration) }
+            onChange?()
+        }
+    }
+    /// Opens the calibration window (set by AppDelegate).
+    @ObservationIgnored var onCalibrate: (() -> Void)?
 
     /// Set by AppDelegate after probing the motion sensor; shown in Settings.
     var tapStatus: String?
@@ -64,6 +75,7 @@ final class SettingsStore {
         tapToSwitch = defaults.bool(forKey: Key.tapToSwitch)
         hotkeyEnabled = defaults.bool(forKey: Key.hotkeyEnabled)
         tapSensitivity = defaults.double(forKey: Key.tapSensitivity)
+        tapCalibration = defaults.data(forKey: Key.tapCalibration)
     }
 
     var hidePausedAfter: TimeInterval? {
