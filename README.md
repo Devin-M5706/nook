@@ -37,6 +37,9 @@ and the new artwork loads), press previous to go back.*
 - **Timer tab**: a pomodoro with short and long breaks, a countdown with presets, and a
   stopwatch with laps. The time left shows in the pill, it rings when done (sound and
   ring length in Settings), and a running timer keeps going if you quit and reopen Nook.
+
+  ![The Timer tab: starting and pausing a pomodoro, running a 10-minute countdown, then the stopwatch](docs/images/nook-timer.gif)
+
 - **Switch tabs** (Music, Claude, Timer) by double-knocking on the MacBook (the motion
   sensor; calibrate it in Settings), with ⌃⌥Space, by swiping on the island, or with the
   dots. The pill slides to the next tab and stays there.
