@@ -91,6 +91,11 @@ public final class TapDetector {
     /// Never prompts for a password or escalates.
     @discardableResult
     public func start() -> Availability {
+        #if APP_STORE
+        // App Store build: the motion sensor is an undocumented device the sandbox
+        // won't open, so tap-to-switch doesn't exist there.
+        return .unsupported
+        #else
         guard device == nil else { return availability }
 
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -169,6 +174,7 @@ public final class TapDetector {
         RunLoop.main.add(probe, forMode: .common)
         probeTimer = probe
         return availability
+        #endif
     }
 
     public func stop() {

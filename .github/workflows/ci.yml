@@ -21,6 +21,17 @@ jobs:
           ./scripts/bundle.sh release
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
+      - name: App Store edition builds without private APIs
+        run: |
+          ./scripts/bundle-appstore.sh 0.0.0 1
+          BIN=dist/appstore/Nook.app/Contents/MacOS/Nook
+          lipo -archs "$BIN"
+          codesign -d --entitlements - dist/appstore/Nook.app | grep -q app-sandbox
+          # Apple rejects private API use (guideline 2.5.1); these must stay compiled out.
+          for s in batteryPercent AppleSPUHID ReportInterval system_profiler; do
+            if strings -a "$BIN" | grep -q "$s"; then echo "::error::'$s' is in the App Store binary"; exit 1; fi
+          done
+
       # Per-PR metrics: performance, accuracy and size, sent to Datadog tagged with the
       # PR number and compared with main in the job summary. See docs/metrics.md.
       - name: Measure

@@ -25,7 +25,7 @@ public final class ClaudeMonitor {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude", isDirectory: true)
     }
 
-    public let root: URL
+    public private(set) var root: URL
     private var engine: ClaudeMonitorEngine?
     /// Bumped per start so a stopped engine's late deliveries are dropped.
     private var generation = 0
@@ -54,6 +54,13 @@ public final class ClaudeMonitor {
         generation += 1
         engine?.stop()
         engine = nil
+    }
+
+    /// Watch a different folder (e.g. after the user grants access to it).
+    public func restart(root: URL) {
+        stop()
+        self.root = root
+        start()
     }
 
     /// Force a re-read now.

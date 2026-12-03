@@ -43,6 +43,10 @@ final class SettingsStore {
     }
     /// Opens the calibration window (set by AppDelegate).
     @ObservationIgnored var onCalibrate: (() -> Void)?
+    /// App Store build: ask for access to the Claude folder.
+    @ObservationIgnored var onChooseClaudeFolder: (() -> Void)?
+    /// App Store build: the Claude folder has been granted.
+    var claudeFolderGranted = false
 
     /// Set by AppDelegate after probing the motion sensor; shown in Settings.
     var tapStatus: String?

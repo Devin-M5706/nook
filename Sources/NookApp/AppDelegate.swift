@@ -29,7 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spotify = SpotifyController()
         bluetooth = BluetoothMonitor()
         output = OutputDeviceMonitor()
+        #if APP_STORE
+        claude = ClaudeMonitor(root: ClaudeFolderAccess.resolve()
+                               ?? ClaudeFolderAccess.realHome.appendingPathComponent(".claude", isDirectory: true))
+        #else
         claude = ClaudeMonitor()
+        #endif
         tap = TapDetector()
 
         model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()))
@@ -81,6 +86,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.switchPageVisibly()
         }
         settings.onCalibrate = { [weak self] in self?.openCalibration() }
+        #if APP_STORE
+        settings.claudeFolderGranted = ClaudeFolderAccess.isGranted
+        settings.onChooseClaudeFolder = { [weak self] in
+            guard let self, let url = ClaudeFolderAccess.choose() else { return }
+            self.settings.claudeFolderGranted = true
+            self.claude.restart(root: url)
+        }
+        #endif
         tap.onAvailabilityChange = { [weak self] avail in self?.showTapStatus(avail) }
         applyInputSettings()
     }
@@ -122,7 +135,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .flatMap { try? JSONDecoder().decode(DoubleTapRecognizer.Configuration.self, from: $0) }
             ?? DoubleTapRecognizer.Configuration()
         tap.sensitivity = settings.tapSensitivity
-        if settings.tapToSwitch {
+        #if APP_STORE
+        let tapWanted = false   // no motion sensor access in the App Store build
+        #else
+        let tapWanted = settings.tapToSwitch
+        #endif
+        if tapWanted {
             if !tap.isRunning { showTapStatus(tap.start()) }
         } else {
             tap.stop()
