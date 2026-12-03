@@ -8,6 +8,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "Nook", targets: ["NookApp"]),
+        .executable(name: "nook-bench", targets: ["NookBench"]),
     ],
     targets: [
         // Pure logic + system adapters (Spotify, Bluetooth, CoreAudio). No SwiftUI views.
@@ -20,6 +21,12 @@ let package = Package(
             name: "NookApp",
             dependencies: ["NookCore"],
             path: "Sources/NookApp"
+        ),
+        // CI performance and accuracy metrics (scripts/measure.sh). Synthetic data only.
+        .executableTarget(
+            name: "NookBench",
+            dependencies: ["NookCore"],
+            path: "Sources/NookBench"
         ),
         .testTarget(
             name: "NookCoreTests",
