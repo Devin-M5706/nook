@@ -155,10 +155,12 @@ About 740 spans in total, none failed. A read asks Spotify for its whole state i
 script, which takes about 200 ms; a command is one small Apple Event and returns in about
 10 ms. The island never waits for either: it updates as soon as you click.
 
-![Datadog APM for service:nook: the service summary, latency by resource, then the trace list](docs/images/datadog-tour.gif)
+![Live in Datadog APM: hovering span durations for service:nook, then opening a spotify.read trace's flame graph](docs/images/datadog-live.gif)
 
 <details>
-<summary>Full-size screenshots</summary>
+<summary>Service summary, resources and full-size screenshots</summary>
+
+![Datadog APM for service:nook: the service summary, latency by resource, then the trace list](docs/images/datadog-tour.gif)
 
 ![Datadog APM service summary for nook: requests over the hour, zero errors](docs/images/datadog-service-summary.png)
 
