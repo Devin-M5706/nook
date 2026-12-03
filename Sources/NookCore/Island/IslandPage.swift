@@ -2,7 +2,7 @@ import Foundation
 
 /// The island's pages. Switched by tab dots, swipe, hotkey, or tapping the MacBook.
 public enum IslandPage: String, CaseIterable, Equatable, Sendable {
-    case music, claude
+    case music, claude, timer
 
     public var next: IslandPage {
         let all = Self.allCases

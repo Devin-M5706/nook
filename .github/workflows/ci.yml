@@ -20,6 +20,17 @@ jobs:
           start=$(date +%s)
           ./scripts/bundle.sh release
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+      - name: Render snapshots
+        run: |
+          # Every island mode and page (Music, Claude, Timer) rendered offline with sample
+          # data, so reviewers can see UI changes without running the app.
+          "$(swift build --show-bin-path)/Nook" --snapshot snapshots
+      - name: Keep snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: nook-snapshots
+          path: snapshots/
+          if-no-files-found: error
 
       - name: Release build has no telemetry exporter
         run: |

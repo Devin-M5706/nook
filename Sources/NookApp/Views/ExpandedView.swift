@@ -2,12 +2,11 @@ import NookCore
 import SwiftUI
 
 /// The hovered island: page dots under the notch band, then the current page. Pages
-/// slide horizontally (direction by page order) with a blur-fade on the model's spring.
+/// slide horizontally (by direction of travel, see `PageSwitcher`) with a blur-fade on
+/// the model's spring.
 struct ExpandedView: View {
     let model: IslandModel
     let namespace: Namespace.ID
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let m = model.metrics
@@ -17,14 +16,11 @@ struct ExpandedView: View {
             Color.clear.frame(height: m.notch.height)
             PageDots(model: model)
                 .frame(height: 10)
-            ZStack(alignment: .top) {
-                switch model.page {
-                case .music:
-                    MusicPageView(model: model, namespace: namespace)
-                        .transition(.islandPage(edge: PageDots.edge(for: .music), reduceMotion: reduceMotion))
-                case .claude:
-                    ClaudePageView(model: model)
-                        .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
+            PageSwitcher(key: model.page, forward: model.pageForward) { page in
+                switch page {
+                case .music: MusicPageView(model: model, namespace: namespace)
+                case .claude: ClaudePageView(model: model)
+                case .timer: TimerPageView(model: model)
                 }
             }
             .padding(.horizontal, 22)

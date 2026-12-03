@@ -34,9 +34,12 @@ and the new artwork loads), press previous to go back.*
 - **Claude Code tab**: live sessions, the current 5-hour usage window, tokens per hour
   and per model, and a toast when a session finishes. Read from Claude Code's local files;
   nothing is sent anywhere.
-- **Switch tabs** by double-knocking on the MacBook (the motion sensor; calibrate it in
-  Settings), with ⌃⌥Space, by swiping on the island, or with the dots. The pill slides
-  to the other tab and stays there.
+- **Timer tab**: a pomodoro with short and long breaks, a countdown with presets, and a
+  stopwatch with laps. The time left shows in the pill, it rings when done (sound and
+  ring length in Settings), and a running timer keeps going if you quit and reopen Nook.
+- **Switch tabs** (Music, Claude, Timer) by double-knocking on the MacBook (the motion
+  sensor; calibrate it in Settings), with ⌃⌥Space, by swiping on the island, or with the
+  dots. The pill slides to the next tab and stays there.
 - Springy, Dynamic-Island-style morphs between every state. Respects Reduce Motion.
 - Click-through everywhere except the island itself, so the menu bar still works.
 - ~0% CPU when idle: no polling while music is paused.
