@@ -155,7 +155,7 @@ About 740 spans in total, none failed. A read asks Spotify for its whole state i
 script, which takes about 200 ms; a command is one small Apple Event and returns in about
 10 ms. The island never waits for either: it updates as soon as you click.
 
-![Live in Datadog APM: hovering span durations for service:nook, then opening a spotify.read trace's flame graph](docs/images/datadog-live.gif)
+![Live in Datadog APM: hovering span durations for service:nook, then opening a spotify.read trace's flame graph, and the Mac's CPU, memory, disk and network metrics at the time of that trace](docs/images/datadog-live.gif)
 
 <details>
 <summary>Service summary, resources and full-size screenshots</summary>
