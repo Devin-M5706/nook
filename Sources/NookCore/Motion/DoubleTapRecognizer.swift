@@ -57,7 +57,6 @@ public struct DoubleTapRecognizer: Sendable {
             var c = self
             let k = 1 / max(0.1, s)
             c.impulseThreshold *= k
-            c.quietThreshold *= k
             return c
         }
     }
@@ -74,8 +73,12 @@ public struct DoubleTapRecognizer: Sendable {
     private var phase: Phase = .idle
     private var baseline: (x: Double, y: Double, z: Double) = (0, 0, 0)
     private var lastTime: TimeInterval?
-    /// Last time the residual exceeded `quietThreshold`.
-    private var lastLoud: TimeInterval = 0
+    /// Onset time of the most recent knock (any knock, counted or not).
+    private var lastOnset: TimeInterval = -.infinity
+    /// Ready for a new onset: the previous knock has rung out and dropped back down.
+    private var armed = true
+    /// Last time the residual exceeded `quietThreshold` (motion, not resting noise).
+    private var lastLoud: TimeInterval = -.infinity
 
     public init(configuration: Configuration = Configuration()) {
         self.configuration = configuration
@@ -88,6 +91,14 @@ public struct DoubleTapRecognizer: Sendable {
     }
 
     /// Feeds one sample. Returns true exactly when a double tap is recognised.
+    ///
+    /// Counts knock *onsets*: the residual crossing `impulseThreshold` while armed.
+    /// After an onset it disarms for `ringTime` and until the residual falls below half
+    /// the threshold, so one ringing knock is one onset however long it rings. A double
+    /// tap is exactly two onsets `minGap...maxGap` apart, with no onset in the
+    /// `preQuiet` before the first and none in the `ringTime + postQuiet` after the
+    /// second. Typing and handling the laptop are streams of onsets, so they never
+    /// form an isolated pair.
     public mutating func process(_ s: AccelerationSample) -> Bool {
         let c = configuration
         guard let previous = lastTime, s.time > previous, s.time - previous <= c.maxSampleGap else {
@@ -95,7 +106,9 @@ public struct DoubleTapRecognizer: Sendable {
             // full quiet period before anything counts.
             baseline = (s.x, s.y, s.z)
             lastTime = s.time
+            lastOnset = s.time
             lastLoud = s.time
+            armed = false
             phase = .idle
             return false
         }
@@ -108,40 +121,48 @@ public struct DoubleTapRecognizer: Sendable {
         baseline.z += a * (s.z - baseline.z)
         let rx = s.x - baseline.x, ry = s.y - baseline.y, rz = s.z - baseline.z
         let r2 = rx * rx + ry * ry + rz * rz
-        let loud = r2 > c.quietThreshold * c.quietThreshold
-        let impulse = r2 > c.impulseThreshold * c.impulseThreshold
         let t = s.time
-        var fired = false
 
+        // Onset detection with a dead time and hysteresis.
+        let rearm = 0.5 * c.impulseThreshold
+        if !armed, t - lastOnset >= c.ringTime, r2 < rearm * rearm { armed = true }
+        var onset = false
+        if armed, r2 > c.impulseThreshold * c.impulseThreshold {
+            onset = true
+            armed = false
+        }
+        let sincePrevious = t - lastOnset
+        let stillFor = t - lastLoud
+        if onset { lastOnset = t }
+        if r2 > c.quietThreshold * c.quietThreshold { lastLoud = t }
+
+        var fired = false
         switch phase {
         case .idle:
-            if impulse, t - lastLoud >= c.preQuiet {
-                phase = .first(t)
-            }
+            // The first knock must come out of stillness: rejects carrying/shaking.
+            // (Only here: between and after the knocks a long ring is fine.)
+            if onset, sincePrevious >= c.preQuiet, stillFor >= c.preQuiet { phase = .first(t) }
         case .first(let t1):
-            let since = t - t1
-            if since < c.ringTime {
-                break
-            } else if impulse {
-                phase = (since >= c.minGap && since <= c.maxGap) ? .second(t) : .idle
-            } else if loud || since > c.maxGap {
+            if onset {
+                let gap = t - t1
+                if gap >= c.minGap && gap <= c.maxGap {
+                    phase = .second(t)
+                } else {
+                    phase = (gap > c.maxGap && stillFor >= c.preQuiet) ? .first(t) : .idle
+                }
+            } else if t - t1 > c.maxGap {
                 phase = .idle
             }
         case .second(let t2):
-            let since = t - t2
-            if since < c.ringTime {
-                break
-            } else if loud {
-                phase = .idle   // more activity right after: typing, not a double tap
-            } else if since >= c.ringTime + c.postQuiet {
+            if onset {
+                phase = .idle   // a third knock: typing or a triple, not a double tap
+            } else if t - t2 >= c.ringTime + c.postQuiet {
                 fired = true
                 phase = .refractory(until: t2 + c.refractory)
             }
         case .refractory(let until):
             if t >= until { phase = .idle }
         }
-
-        if loud { lastLoud = t }
         return fired
     }
 }
