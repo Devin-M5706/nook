@@ -61,7 +61,7 @@ public struct AudioDevice: Equatable, Sendable, Identifiable {
     }
 
     /// Classify by name. Apple doesn't expose the model through public API, and the
-    /// default names ("Devin's AirPods Pro") are what people actually keep.
+    /// default names ("Alex's AirPods Pro") are what people actually keep.
     public static func kind(forName name: String) -> DeviceKind {
         let n = name.lowercased()
         if n.contains("airpods max") { return .airpodsMax }
