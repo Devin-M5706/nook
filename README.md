@@ -7,15 +7,21 @@ connect, with their battery.
 No Spotify API key, no account, nothing to buy. Nook talks to the Spotify app on your Mac
 through Apple Events, the same way AppleScript does.
 
-| Playing | Hover to open |
-|---|---|
-| ![Compact](docs/screenshots/2-compact-playing.png) | ![Expanded](docs/screenshots/4-expanded-playing.png) |
+![Hovering the notch opens the player; next and previous skip the track in Spotify](docs/images/nook-skip.gif)
 
-| AirPods connected | Disconnected |
-|---|---|
-| ![Toast](docs/screenshots/8-toast-connected.png) | ![Disconnected](docs/screenshots/11-toast-disconnected.png) |
+*A real screen recording of Nook on a MacBook: hover the notch, press next (Spotify skips
+and the new artwork loads), press previous to go back.*
 
-*Screenshots are rendered from the real views with sample data (`Nook --snapshot <dir>`).*
+| At rest, beside the notch | Hover to open |
+|---|---|
+| ![The compact pill: album art left of the notch, level meter right](docs/images/nook-compact.png) | ![The open island](docs/images/nook-expanded.png) |
+
+| AirPods connected | Low battery |
+|---|---|
+| ![Toast](docs/screenshots/8-toast-connected.png) | ![Low battery toast](docs/screenshots/9-toast-connected-low.png) |
+
+*Top: captured from the screen. Bottom: rendered from the real views with sample data
+(`Nook --snapshot <dir>`), since connecting headphones on cue is hard to film.*
 
 ## What it does
 
@@ -25,6 +31,12 @@ through Apple Events, the same way AppleScript does.
   next, shuffle, repeat, volume, and which output you're on (AirPods battery included).
 - **AirPods and headphones**: an island toast when they connect or disconnect, with
   battery when macOS reports it.
+- **Claude Code tab**: live sessions, the current 5-hour usage window, tokens per hour
+  and per model, and a toast when a session finishes. Read from Claude Code's local files;
+  nothing is sent anywhere.
+- **Switch tabs** by double-knocking on the MacBook (the motion sensor; calibrate it in
+  Settings), with ⌃⌥Space, by swiping on the island, or with the dots. The pill slides
+  to the other tab and stays there.
 - Springy, Dynamic-Island-style morphs between every state. Respects Reduce Motion.
 - Click-through everywhere except the island itself, so the menu bar still works.
 - ~0% CPU when idle: no polling while music is paused.
@@ -95,13 +107,18 @@ CoreAudio ────▶ OutputDeviceMonitor ───────────�
   `system_profiler`.
 - Zero third-party dependencies. Swift Package Manager, no Xcode project.
 
-## Measured on every PR
+## Observability
+
+Two kinds of evidence, both in Datadog: benchmarks on every PR, and live traces from the
+app running on a Mac.
+
+### Measured on every PR
 
 Every pull request is benchmarked in CI and the results go to Datadog as `nook.ci.*`
 metrics, tagged with the PR number, branch and commit. The job summary compares each
 number with `main`, so a change's effect is measured, not guessed. Inputs are synthetic
-and deterministic. Nothing is collected from anyone's Mac, and the app itself sends
-nothing anywhere.
+and deterministic. Nothing is collected from anyone's Mac, and the app people install
+sends nothing anywhere.
 
 What it tracks: knock-detection accuracy and false positives, how fast the Claude tab
 scans transcripts, idle CPU and memory, app size, and build and test time. The full list
@@ -117,6 +134,33 @@ These numbers already drove a fix ([#6](https://github.com/Devin-M5706/nook/pull
 
 Baseline cost of running Nook, from CI: about 0.1% CPU and 34 MB of memory when idle.
 
+### Traced while it runs
+
+Nook times its own work as spans: every Spotify read and command over Apple Events,
+album-art downloads, Bluetooth battery reads, and how long the island stays in each state.
+On every build these go to Apple's unified log and Instruments. A **debug** build can also
+export them over OTLP to a Datadog Agent on the same Mac, which is how the screenshots
+below were made. Release builds, the ones people install, don't contain the exporter, and
+CI fails if it ever appears in one. Setup: [docs/tracing.md](docs/tracing.md).
+
+One hour of a debug build on the author's MacBook while Spotify played:
+
+| Span | Count | p95 latency | Errors |
+|---|---:|---:|---:|
+| `spotify.read` (full state read over Apple Events) | 707 | 219 ms | 0 |
+| `artwork.fetch` (album art download) | 11 | 168 ms | 0 |
+| `spotify.command` (play/pause, skip, …) | 2 | 10.1 ms | 0 |
+
+About 740 spans in total, none failed. A read asks Spotify for its whole state in one
+script, which takes about 200 ms; a command is one small Apple Event and returns in about
+10 ms. The island never waits for either: it updates as soon as you click.
+
+![Datadog APM service summary for nook: requests over the hour, zero errors](docs/images/datadog-service-summary.png)
+
+![Datadog APM resources for nook: spotify.read, artwork.fetch, spotify.command and island spans with p95 latency](docs/images/datadog-resources.png)
+
+![Datadog trace list for nook: span durations over the hour and individual spotify.read spans](docs/images/datadog-traces.png)
+
 ## Develop
 
 ```bash
@@ -126,11 +170,8 @@ swift build
 .build/debug/Nook --snapshot /tmp/snaps   # render every island state to PNG
 ```
 
-**Runtime tracing.** Nook records spans and logs for Spotify Apple Events, battery reads,
-artwork fetches and island state changes, in the unified log on every build. A debug build
-can also send them to a Datadog Agent on your Mac, where they show up in APM and Logs as
-`service:nook`. Release builds don't contain that exporter. Setup is in
-[docs/tracing.md](docs/tracing.md).
+Runtime tracing to a local Datadog Agent: [docs/tracing.md](docs/tracing.md). CI metrics:
+[docs/metrics.md](docs/metrics.md).
 
 `Sources/NookCore` holds the testable logic and system adapters; `Sources/NookApp` holds
 the window, views and wiring. Apple Music support would be a second `MediaPlayer`
