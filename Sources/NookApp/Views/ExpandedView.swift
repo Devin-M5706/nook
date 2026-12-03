@@ -173,10 +173,7 @@ private struct TransportControls: View {
     var body: some View {
         let snap = model.snapshot
         HStack(spacing: 4) {
-            IslandButton("shuffle", size: 12, diameter: 28,
-                         tint: snap.shuffling ? model.accent : .white.opacity(0.5),
-                         help: snap.shuffling ? "Shuffle on" : "Shuffle off",
-                         action: model.toggleShuffle)
+            ModeToggle(symbol: "shuffle", on: snap.shuffling, name: "Shuffle", action: model.toggleShuffle)
             IslandButton("backward.fill", size: 15, diameter: 32, help: "Previous", action: model.previous)
             IslandButton(diameter: 38, help: snap.isPlaying ? "Pause" : "Play", action: model.playPause) {
                 Image(systemName: snap.isPlaying ? "pause.fill" : "play.fill")
@@ -185,12 +182,36 @@ private struct TransportControls: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             IslandButton("forward.fill", size: 15, diameter: 32, help: "Next", action: model.next)
-            IslandButton("repeat", size: 12, diameter: 28,
-                         tint: snap.repeating ? model.accent : .white.opacity(0.5),
-                         help: snap.repeating ? "Repeat on" : "Repeat off",
-                         action: model.toggleRepeat)
+            ModeToggle(symbol: "repeat", on: snap.repeating, name: "Repeat", action: model.toggleRepeat)
         }
         .offset(x: -6) // optical: align the shuffle glyph, not its hover circle, with the art
+    }
+}
+
+/// Shuffle / repeat, the way Spotify draws them: white when off, green with a dot
+/// underneath when on. Fixed colours, not the artwork accent, so on/off always reads.
+private struct ModeToggle: View {
+    static let spotifyGreen = Color(red: 0x1E / 255, green: 0xD7 / 255, blue: 0x60 / 255)
+
+    let symbol: String
+    let on: Bool
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
+        IslandButton(diameter: 28, help: "\(name) \(on ? "on" : "off")", action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(on ? Self.spotifyGreen : .white)
+                .overlay(alignment: .bottom) {
+                    Circle()
+                        .fill(Self.spotifyGreen)
+                        .frame(width: 3.5, height: 3.5)
+                        .offset(y: 7)
+                        .opacity(on ? 1 : 0)
+                }
+                .animation(.easeOut(duration: 0.18), value: on)
+        }
     }
 }
 
