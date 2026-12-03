@@ -1,10 +1,13 @@
 import NookCore
 import SwiftUI
 
-/// The hovered island: the full player, laid out below the notch band.
+/// The hovered island: page dots under the notch band, then the current page. Pages
+/// slide horizontally (direction by page order) with a blur-fade on the model's spring.
 struct ExpandedView: View {
     let model: IslandModel
     let namespace: Namespace.ID
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let m = model.metrics
@@ -12,30 +15,52 @@ struct ExpandedView: View {
         VStack(spacing: 0) {
             // The band the hardware notch covers. Nothing important goes here.
             Color.clear.frame(height: m.notch.height)
-            Group {
-                if !model.snapshot.isRunning {
-                    EmptyPlayerView(
-                        symbol: "music.note",
-                        title: "Spotify isn't open",
-                        subtitle: "Play something to see it here.",
-                        buttonTitle: "Open Spotify",
-                        action: model.openSpotify)
-                } else if model.snapshot.track == nil {
-                    EmptyPlayerView(
-                        symbol: "music.note.list",
-                        title: "Nothing playing",
-                        subtitle: "Pick a song in Spotify.",
-                        buttonTitle: nil,
-                        action: {})
-                } else {
-                    PlayerView(model: model, namespace: namespace)
+            PageDots(model: model)
+                .frame(height: 10)
+            ZStack(alignment: .top) {
+                switch model.page {
+                case .music:
+                    MusicPageView(model: model, namespace: namespace)
+                        .transition(.islandPage(edge: PageDots.edge(for: .music), reduceMotion: reduceMotion))
+                case .claude:
+                    ClaudePageView(model: model)
+                        .transition(.islandPage(edge: PageDots.edge(for: .claude), reduceMotion: reduceMotion))
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.bottom, 14)
+            .padding(.bottom, 8)
             .frame(maxHeight: .infinity)
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+/// The music page: the full player, or an empty state.
+private struct MusicPageView: View {
+    let model: IslandModel
+    let namespace: Namespace.ID
+
+    var body: some View {
+        Group {
+            if !model.snapshot.isRunning {
+                EmptyPlayerView(
+                    symbol: "music.note",
+                    title: "Spotify isn't open",
+                    subtitle: "Play something to see it here.",
+                    buttonTitle: "Open Spotify",
+                    action: model.openSpotify)
+            } else if model.snapshot.track == nil {
+                EmptyPlayerView(
+                    symbol: "music.note.list",
+                    title: "Nothing playing",
+                    subtitle: "Pick a song in Spotify.",
+                    buttonTitle: nil,
+                    action: {})
+            } else {
+                PlayerView(model: model, namespace: namespace)
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 

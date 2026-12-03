@@ -49,13 +49,25 @@ struct IslandView: View {
         case .idle:
             Color.clear
         case .compact:
-            CompactView(model: model, namespace: namespace)
-                .transition(transition)
+            // Keyed by which activity it shows, so music <-> Claude blur-swaps.
+            if model.state.compactPage == .claude {
+                ClaudeCompactView(model: model)
+                    .id("compact-claude")
+                    .transition(transition)
+            } else {
+                CompactView(model: model, namespace: namespace)
+                    .id("compact-music")
+                    .transition(transition)
+            }
         case .toast:
             if let toast = model.state.toast {
                 ToastView(model: model, event: toast)
                     // A new event (different device or direction) re-runs the entrance.
                     .id(toastIdentity(toast))
+                    .transition(transition)
+            } else if let done = model.state.claudeToast {
+                ClaudeToastView(model: model, session: done)
+                    .id("claude-done-\(done.pid)-\(done.updatedAt.timeIntervalSinceReferenceDate)")
                     .transition(transition)
             }
         case .expanded:

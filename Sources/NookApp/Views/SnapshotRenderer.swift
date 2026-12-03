@@ -35,14 +35,17 @@ enum SnapshotRenderer {
                                    capturedAt: Date(), volume: 50, shuffling: false, repeating: false)
 
         func make(_ snap: PlayerSnapshot, artwork: NSImage? = art, hovering: Bool = false,
-                  toast: DeviceEvent? = nil, output: String? = "Test AirPods Pro") -> IslandModel {
+                  toast: DeviceEvent? = nil, output: String? = "Test AirPods Pro",
+                  page: IslandPage = .music, claude: ClaudeSnapshot? = nil,
+                  claudeToast: ClaudeSession? = nil) -> IslandModel {
             let model = IslandModel(metrics: metrics)
             model.apply(snapshot: snap)
             model.apply(devices: [pods])
             model.apply(outputDeviceName: output)
             model.setPreview(artwork: snap.track == nil ? nil : artwork,
                              accent: snap.track == nil ? .white : accent,
-                             hovering: hovering, toast: toast)
+                             hovering: hovering, toast: toast, page: page, claude: claude,
+                             claudeToast: claudeToast)
             return model
         }
 
@@ -58,7 +61,20 @@ enum SnapshotRenderer {
             ("9-toast-connected-low", make(playing, toast: .connected(lowPods))),
             ("10-toast-connected-no-battery", make(.notRunning, toast: .connected(noBattery))),
             ("11-toast-disconnected", make(playing, toast: .disconnected(pods))),
+            ("12-expanded-music-tabs-claude-busy", make(playing, hovering: true, claude: claudeBusy)),
+            ("13-expanded-claude", make(playing, hovering: true, page: .claude, claude: claudeBusy)),
+            ("14-expanded-claude-many", make(playing, hovering: true, page: .claude, claude: claudeMany)),
+            ("15-expanded-claude-idle-no-usage", make(playing, hovering: true, page: .claude,
+                                                      claude: claudeIdleNoUsage)),
+            ("16-expanded-claude-not-found", make(playing, hovering: true, page: .claude, claude: .empty)),
+            ("17-compact-claude", make(.notRunning, page: .claude, claude: claudeBusy)),
+            ("18-compact-claude-no-window", make(.notRunning, page: .claude, claude: claudeIdleNoUsage
+                .withBusy())),
+            ("19-toast-claude-done", make(playing, claude: claudeBusy, claudeToast: claudeBusy.sessions[1])),
         ]
+
+        _ = write(SparkFrames(), to: outputDir.appendingPathComponent("20-spark-frames.png"))
+        print("wrote \(outputDir.appendingPathComponent("20-spark-frames.png").path)")
 
         for (name, model) in shots {
             let url = outputDir.appendingPathComponent("\(name).png")
@@ -68,6 +84,62 @@ enum SnapshotRenderer {
                 print("FAILED \(url.path)")
             }
         }
+    }
+
+    // MARK: Claude sample data (synthetic names only)
+
+    static func sampleUsage(now: Date = Date()) -> UsageSummary {
+        let cal = Calendar.current
+        let hour = cal.dateInterval(of: .hour, for: now)!.start
+        let shape = [0, 0, 0, 0, 0, 0, 0, 0, 120, 340, 610, 880, 420, 260, 0, 0,
+                     150, 720, 1_150, 960, 540, 1_320, 1_580, 900]
+        let hourly = shape.enumerated().map { i, k in
+            HourBucket(start: hour.addingTimeInterval(Double(i - 23) * 3600), tokens: k * 1000)
+        }
+        let start = now.addingTimeInterval(-(2 * 3600 + 46 * 60))
+        let window = UsageWindow(start: start, end: start.addingTimeInterval(5 * 3600),
+                                 tokens: TokenCounts(input: 38_000, output: 212_000, cacheCreation: 410_000,
+                                                     cacheRead: 3_600_000))
+        return UsageSummary(
+            today: TokenCounts(input: 96_000, output: 540_000, cacheCreation: 1_100_000, cacheRead: 6_900_000),
+            window: window, hourly: hourly,
+            byModel: [
+                ModelUsage(model: "claude-opus-5-5", tokens: TokenCounts(output: 420_000, cacheRead: 6_100_000)),
+                ModelUsage(model: "claude-sonnet-4-5", tokens: TokenCounts(output: 96_000, cacheRead: 1_600_000)),
+                ModelUsage(model: "claude-haiku-4-5", tokens: TokenCounts(output: 24_000, cacheRead: 240_000)),
+            ])
+    }
+
+    static func sampleSession(_ pid: Int32, name: String?, project: String, busy: Bool,
+                              minutes: Double) -> ClaudeSession {
+        let now = Date()
+        return ClaudeSession(pid: pid, sessionId: "sample-\(pid)", name: name,
+                             cwd: "/Users/sample/code/\(project)", isBusy: busy,
+                             startedAt: now.addingTimeInterval(-minutes * 60), updatedAt: now)
+    }
+
+    static var claudeBusy: ClaudeSnapshot {
+        ClaudeSnapshot(sessions: [
+            sampleSession(4101, name: "refactor-auth", project: "demo-app", busy: true, minutes: 42),
+            sampleSession(4102, name: nil, project: "demo-app", busy: false, minutes: 131),
+        ], usage: sampleUsage(), available: true)
+    }
+
+    static var claudeMany: ClaudeSnapshot {
+        ClaudeSnapshot(sessions: [
+            sampleSession(4101, name: "refactor-auth", project: "demo-app", busy: true, minutes: 42),
+            sampleSession(4102, name: nil, project: "demo-app", busy: false, minutes: 131),
+            sampleSession(4103, name: "fix-flaky-tests-in-the-payment-pipeline", project: "sample-api",
+                          busy: true, minutes: 7),
+            sampleSession(4104, name: "docs-pass", project: "sample-site", busy: false, minutes: 1500),
+            sampleSession(4105, name: nil, project: "scratch", busy: false, minutes: 0.5),
+        ], usage: sampleUsage(), available: true)
+    }
+
+    static var claudeIdleNoUsage: ClaudeSnapshot {
+        ClaudeSnapshot(sessions: [
+            sampleSession(4102, name: nil, project: "demo-app", busy: false, minutes: 12),
+        ], usage: nil, available: true)
     }
 
     private static func write<V: View>(_ view: V, to url: URL) -> Bool {
@@ -96,6 +168,41 @@ enum SnapshotRenderer {
                        options: [])
             return true
         }
+    }
+}
+
+private extension ClaudeSnapshot {
+    func withBusy() -> ClaudeSnapshot {
+        var c = self
+        c.sessions = c.sessions.map { var s = $0; s.isBusy = true; return s }
+        return c
+    }
+}
+
+/// Every spinner frame, large, plus the rest glyph and the done end state.
+private struct SparkFrames: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 18) {
+                ForEach(0..<ClaudeSpark.glyphs.count, id: \.self) { i in
+                    ClaudeSpark(active: true, size: 30,
+                                frozenTime: (Double(i) + 0.5) * ClaudeSpark.frameInterval)
+                }
+                ClaudeSpark(active: false, size: 30)
+                ClaudeDoneSpark(size: 30)
+            }
+            HStack(spacing: 18) {
+                ForEach([0.0, 0.45, 0.9, 1.35], id: \.self) { t in
+                    ClaudeSpark(active: true, size: 14, frozenTime: 4 * ClaudeSpark.frameInterval + t)
+                }
+                ClaudeStatusVerb(active: true, seed: 0)
+                ClaudeStatusVerb(active: false)
+            }
+        }
+        .padding(24)
+        .background(Color.black)
+        .environment(\.islandSnapshotMode, true)
+        .environment(\.colorScheme, .dark)
     }
 }
 
