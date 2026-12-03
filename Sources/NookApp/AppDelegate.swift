@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             // Typing and trackpad clicks shake the chassis too: ignore a "knock" that
             // lands right after one. (Reading these timestamps needs no permission.)
-            if Self.recentInput(within: 0.6) { return }
+            if Self.recentInput(within: DoubleTapRecognizer.inputSuppression) { return }
             self.switchPageVisibly()
         }
         settings.onCalibrate = { [weak self] in self?.openCalibration() }

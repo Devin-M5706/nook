@@ -11,7 +11,8 @@ the app itself sends nothing anywhere.
 | Metric | What it is | Better |
 |---|---|---|
 | `knock.detect_rate` | Share of 40 varied synthetic double knocks recognised | higher |
-| `knock.false_positives_typing_per_min` | Doubles recognised in 60 s of synthetic typing | 0 |
+| `knock.false_positives_typing_per_min` | Doubles the recogniser alone finds in 60 s of hard synthetic typing | lower |
+| `knock.false_positives_typing_app_per_min` | Same, after the app's rule of ignoring knocks right after a key press (what you'd see) | 0 |
 | `knock.false_positives_single` / `_triple` | Doubles recognised in 20 single / 20 triple knocks | 0 |
 | `knock.recognizer_msamples_per_s` | Recogniser throughput (million samples per CPU second) | higher |
 | `claude_scan.cold_ms` | First scan of ~30 MB of synthetic transcripts (best of 3) | lower |

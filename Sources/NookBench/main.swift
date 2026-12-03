@@ -112,7 +112,16 @@ metrics["knock.detect_rate"] = Double(detected) / 40
 var keys: [(Double, Double, Double)] = []
 var t = 0.5
 while t < 60 { keys.append((t, 0.01 + rng.next() * 0.05, 0.03)); t += 0.09 + rng.next() * 0.16 }
-metrics["knock.false_positives_typing_per_min"] = Double(count(stream(seconds: 61, knocks: keys, seed: 2)))
+// Typing keystrokes here are as hard as real knocks, so the recogniser alone can be
+// fooled; the app then drops any double tap within inputSuppression of a key press.
+let typing = stream(seconds: 61, knocks: keys, seed: 2)
+var typingRecognizer = DoubleTapRecognizer()
+let typingFires = typing.filter { typingRecognizer.process($0) }.map(\.time)
+metrics["knock.false_positives_typing_per_min"] = Double(typingFires.count)
+let keyTimes = keys.map(\.0)
+metrics["knock.false_positives_typing_app_per_min"] = Double(typingFires.filter { fire in
+    !keyTimes.contains { $0 <= fire && fire - $0 < DoubleTapRecognizer.inputSuppression }
+}.count)
 
 // Single and triple knocks: neither is a double tap.
 let singles = (0..<20).map { (1.0 + Double($0) * 3, 0.1, 0.1) }
