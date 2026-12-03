@@ -54,8 +54,8 @@ private func snap(_ state: PlaybackState, running: Bool = true, track: Track? = 
     }
 
     @Test func deviceKindFromName() {
-        #expect(AudioDevice.kind(forName: "Devin’s AirPods Pro") == .airpodsPro)
-        #expect(AudioDevice.kind(forName: "Devin’s AirPods #2") == .airpods)
+        #expect(AudioDevice.kind(forName: "Alex’s AirPods Pro") == .airpodsPro)
+        #expect(AudioDevice.kind(forName: "Alex’s AirPods #2") == .airpods)
         #expect(AudioDevice.kind(forName: "AirPods Max") == .airpodsMax)
         #expect(AudioDevice.kind(forName: "Powerbeats Pro") == .beats)
         #expect(AudioDevice.kind(forName: "Keyboard") == .other)

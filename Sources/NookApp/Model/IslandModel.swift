@@ -98,6 +98,14 @@ final class IslandModel {
         metrics = m
     }
 
+    /// For offline snapshot rendering only (no Spotify involved).
+    func setPreview(artwork: NSImage?, accent: Color, hovering: Bool = false, toast: DeviceEvent? = nil) {
+        self.artwork = artwork
+        self.accent = accent
+        state.hovering = hovering
+        state.toast = toast
+    }
+
     // MARK: Intents (called by views)
 
     func playPause() { player?.playPause() }
