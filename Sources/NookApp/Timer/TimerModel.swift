@@ -130,6 +130,12 @@ final class TimerModel {
         silence()
         alert = nil
         onAlert?(nil)
+        // A finished countdown sits at 0:00 and still counts as started; put it back to
+        // its full length so the compact pill goes away instead of showing 0:00 forever.
+        if engine.kind == .countdown, !engine.isRunning, engine.remaining(at: stamp()) == 0 {
+            engine.reset()
+            save()
+        }
         notifyActive()
     }
 
