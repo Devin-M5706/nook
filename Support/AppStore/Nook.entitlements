@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mac App Store build only (scripts/bundle-appstore.sh). Each entry is the minimum one feature needs. -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- AirPods / headphone connect and disconnect notifications (IOBluetooth). -->
+	<key>com.apple.security.device.bluetooth</key>
+	<true/>
+	<!-- Album artwork from Spotify's image CDN. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Reading ~/.claude after the user picks it once, read-only, across relaunches. -->
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<!-- Play, pause, skip, volume and track info: Spotify has no other local interface. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.apple-events</key>
+	<array>
+		<string>com.spotify.client</string>
+	</array>
+</dict>
+</plist>

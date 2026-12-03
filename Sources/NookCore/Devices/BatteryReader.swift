@@ -25,8 +25,12 @@ public enum BatteryReader {
     /// Battery for every connected device system_profiler reports: one ~1s subprocess
     /// instead of one per device when several need refreshing.
     public static func systemProfilerBatteries() async -> [String: Battery] {
+        #if APP_STORE
+        return [:]   // App Store build: no subprocesses (sandbox)
+        #else
         guard let data = await runSystemProfiler() else { return [:] }
         return parseSystemProfiler(data)
+        #endif
     }
 
     /// Parse `system_profiler SPBluetoothDataType -json` output into battery levels keyed
@@ -103,6 +107,9 @@ public enum BatteryReader {
     /// KVC on a missing key raises an ObjC exception, so `responds(to:)` gates every read.
     @MainActor
     static func privateSelectorBattery(_ device: IOBluetoothDevice) -> Battery? {
+        #if APP_STORE
+        return nil   // App Store build: private API, compiled out entirely
+        #else
         func read(_ name: String) -> Int? {
             guard device.responds(to: Selector(name)) else { return nil }
             return validPercent((device.value(forKey: name) as? NSNumber)?.intValue)
@@ -114,8 +121,10 @@ public enum BatteryReader {
             single: read("batteryPercentSingle")
         )
         return b.isEmpty ? nil : b
+        #endif
     }
 
+    #if !APP_STORE
     // MARK: - system_profiler
 
     static func runSystemProfiler() async -> Data? {
@@ -145,4 +154,5 @@ public enum BatteryReader {
         guard p.terminationReason == .exit, p.terminationStatus == 0, !data.isEmpty else { return nil }
         return data
     }
+    #endif
 }

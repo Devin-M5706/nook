@@ -27,8 +27,17 @@ struct SettingsView: View {
             }
             Section("Claude Code") {
                 Toggle("Tell me when a session finishes", isOn: $settings.claudeFinishedToasts)
+                #if APP_STORE
+                HStack {
+                    Text(settings.claudeFolderGranted ? "Reading your Claude folder" : "Nook needs your permission to read ~/.claude")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(settings.claudeFolderGranted ? "Change…" : "Choose folder…") { settings.onChooseClaudeFolder?() }
+                }
+                #endif
             }
             Section("Switching pages") {
+                #if !APP_STORE
                 Toggle("Double-tap the MacBook to switch", isOn: $settings.tapToSwitch)
                 if let status = settings.tapStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)
@@ -50,6 +59,7 @@ struct SettingsView: View {
                     Button("Calibrate knocks…") { settings.onCalibrate?() }
                         .disabled(!settings.tapToSwitch)
                 }
+                #endif
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
                 Text("You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)

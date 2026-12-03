@@ -293,7 +293,7 @@ private struct ClaudeEmptyView: View {
                 Text("Claude Code not found")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                Text("Install Claude Code and its sessions and usage show up here.")
+                Text(Self.notFoundHint)
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(2)
@@ -302,4 +302,10 @@ private struct ClaudeEmptyView: View {
         }
         .frame(maxHeight: .infinity)
     }
+
+    #if APP_STORE
+    static let notFoundHint = "Open Nook Settings → Claude Code → Choose folder… to show your sessions and usage here."
+    #else
+    static let notFoundHint = "Install Claude Code and its sessions and usage show up here."
+    #endif
 }
