@@ -114,7 +114,7 @@ public struct UsageSummary: Equatable, Sendable {
 public struct ClaudeSession: Equatable, Sendable, Identifiable {
     public var pid: Int32
     public var sessionId: String
-    /// The session's display name ("build-nook-notch-island"), or nil if unnamed.
+    /// The session's display name ("refactor-auth"), or nil if unnamed.
     public var name: String?
     public var cwd: String
     public var isBusy: Bool

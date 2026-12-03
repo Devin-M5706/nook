@@ -1,7 +1,13 @@
 import Foundation
 
-// STUB — owned by the Claude core agent. Keep the public API below; fill in the bodies.
-// Internals (scanner, aggregator, session reader) go in their own files in this folder.
+// Reads Claude Code's local state; never talks to the network.
+//
+//   ~/.claude/projects/**/*.jsonl  -> UsageScanner (incremental) -> UsageAggregator
+//   ~/.claude/sessions/<pid>.json  -> SessionReader (+ SessionTransitionTracker)
+//
+// All file work happens on one serial background queue (ClaudeMonitorEngine); results
+// arrive here on the main actor and `onChange` fires only when the snapshot differs.
+// See ClaudeMonitorEngine for what triggers a re-read.
 
 @MainActor
 public final class ClaudeMonitor {
@@ -19,10 +25,61 @@ public final class ClaudeMonitor {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude", isDirectory: true)
     }
 
-    public init(root: URL = ClaudeMonitor.defaultRoot) {}
+    public let root: URL
+    private var engine: ClaudeMonitorEngine?
+    /// Bumped per start so a stopped engine's late deliveries are dropped.
+    private var generation = 0
 
-    public func start() {}
-    public func stop() {}
+    public init(root: URL = ClaudeMonitor.defaultRoot) {
+        self.root = root
+    }
+
+    public func start() {
+        guard engine == nil else { return }
+        generation += 1
+        let gen = generation
+        let engine = ClaudeMonitorEngine(root: root) { [weak self] update in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.generation == gen else { return }
+                    self.apply(update)
+                }
+            }
+        }
+        self.engine = engine
+        engine.start()
+    }
+
+    public func stop() {
+        generation += 1
+        engine?.stop()
+        engine = nil
+    }
+
     /// Force a re-read now.
-    public func refresh() {}
+    public func refresh() {
+        engine?.refresh()
+    }
+
+    /// First and latest usage scan costs (diagnostics; blocks briefly on the scan queue).
+    var scanStats: (first: UsageScanner.Stats?, last: UsageScanner.Stats?) {
+        engine?.sync { ($0.firstScanStats, $0.lastScanStats) } ?? (nil, nil)
+    }
+
+    private func apply(_ update: ClaudeMonitorEngine.Update) {
+        var next = snapshot
+        next.available = update.available
+        if let sessions = update.sessions { next.sessions = sessions }
+        if !update.available {
+            next.sessions = []
+            next.usage = nil
+        } else if let usage = update.usage {
+            next.usage = usage
+        }
+        if next != snapshot {
+            snapshot = next
+            onChange?(next)
+        }
+        for session in update.finished { onSessionFinished?(session) }
+    }
 }
