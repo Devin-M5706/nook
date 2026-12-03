@@ -18,8 +18,12 @@ final class IslandModel {
     private(set) var connectedDevices: [AudioDevice] = []
     private(set) var outputDeviceName: String?
 
+    // MARK: Claude
+    private(set) var claude: ClaudeSnapshot = .empty
+
     // MARK: Island
     private(set) var state = IslandState()
+    var page: IslandPage { state.page }
     var mode: IslandMode { state.mode }
     var metrics: IslandMetrics
 
@@ -27,6 +31,7 @@ final class IslandModel {
     var hidePausedAfter: TimeInterval? = 10 * 60
     var showDeviceToasts = true
     var toastDuration: TimeInterval = 3.5
+    var showClaudeFinishedToasts = true
 
     @ObservationIgnored private var player: (any MediaPlayer)?
     @ObservationIgnored private let artworkLoader = ArtworkLoader()
@@ -70,14 +75,49 @@ final class IslandModel {
 
     func handle(deviceEvent event: DeviceEvent) {
         guard showDeviceToasts else { return }
-        withAnimation(IslandAnimation.morph) { state.toast = event }
+        showToast {
+            $0.claudeToast = nil
+            $0.toast = event
+        } isCurrent: { $0.toast == event } clear: { $0.toast = nil }
+    }
+
+    func apply(claude new: ClaudeSnapshot) {
+        claude = new
+        if state.claudeActive != new.isActive {
+            withAnimation(IslandAnimation.morph) { state.claudeActive = new.isActive }
+        }
+    }
+
+    /// A Claude Code session finished its turn and is waiting for you.
+    func handle(claudeFinished session: ClaudeSession) {
+        guard showClaudeFinishedToasts else { return }
+        showToast {
+            $0.toast = nil
+            $0.claudeToast = session
+        } isCurrent: { $0.claudeToast == session } clear: { $0.claudeToast = nil }
+    }
+
+    // MARK: Pages
+
+    func setPage(_ page: IslandPage) {
+        guard state.page != page else { return }
+        withAnimation(IslandAnimation.morph) { state.page = page }
+    }
+
+    func nextPage() { setPage(state.page.next) }
+    func previousPage() { setPage(state.page.previous) }
+
+    private func showToast(_ set: (inout IslandState) -> Void,
+                           isCurrent: @escaping (IslandState) -> Bool,
+                           clear: @escaping (inout IslandState) -> Void) {
+        withAnimation(IslandAnimation.morph) { set(&state) }
         toastTask?.cancel()
         let duration = toastDuration
         toastTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(duration))
             guard !Task.isCancelled, let self else { return }
-            if self.state.toast == event {
-                withAnimation(IslandAnimation.morph) { self.state.toast = nil }
+            if isCurrent(self.state) {
+                withAnimation(IslandAnimation.morph) { clear(&self.state) }
             }
         }
     }
@@ -99,11 +139,18 @@ final class IslandModel {
     }
 
     /// For offline snapshot rendering only (no Spotify involved).
-    func setPreview(artwork: NSImage?, accent: Color, hovering: Bool = false, toast: DeviceEvent? = nil) {
+    func setPreview(artwork: NSImage?, accent: Color, hovering: Bool = false, toast: DeviceEvent? = nil,
+                    page: IslandPage = .music, claude: ClaudeSnapshot? = nil, claudeToast: ClaudeSession? = nil) {
         self.artwork = artwork
         self.accent = accent
         state.hovering = hovering
         state.toast = toast
+        state.page = page
+        state.claudeToast = claudeToast
+        if let claude {
+            self.claude = claude
+            state.claudeActive = claude.isActive
+        }
     }
 
     // MARK: Intents (called by views)
