@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var spotify: SpotifyController!
     private var bluetooth: BluetoothMonitor!
     private var output: OutputDeviceMonitor!
+    private var claude: ClaudeMonitor!
+    private var tap: TapDetector!
+    private var hotKey: HotKey?
     private var settings: SettingsStore!
     private var statusItem: StatusItemController!
 
@@ -23,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spotify = SpotifyController()
         bluetooth = BluetoothMonitor()
         output = OutputDeviceMonitor()
+        claude = ClaudeMonitor()
+        tap = TapDetector()
 
         model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()))
         applySettings()
@@ -54,12 +59,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         output.onChange = { [weak self] name in self?.model.apply(outputDeviceName: name) }
         output.start()
         model.apply(outputDeviceName: output.currentName)
+
+        claude.onChange = { [weak self] snap in self?.model.apply(claude: snap) }
+        claude.onSessionFinished = { [weak self] session in self?.model.handle(claudeFinished: session) }
+        claude.start()
+
+        // Page switching: double-tap the MacBook, ⌃⌥Space, swipe (in HoverTracker), dots.
+        tap.onDoubleTap = { [weak self] in self?.model.nextPage() }
+        tap.onAvailabilityChange = { [weak self] avail in self?.showTapStatus(avail) }
+        applyInputSettings()
+    }
+
+    private func applyInputSettings() {
+        if settings.tapToSwitch {
+            if !tap.isRunning { showTapStatus(tap.start()) }
+        } else {
+            tap.stop()
+            settings.tapStatus = nil
+        }
+        if settings.hotkeyEnabled {
+            if hotKey == nil {
+                // nil if another app already owns ⌃⌥Space; the toggle then just does nothing.
+                hotKey = HotKey { [weak self] in self?.model.nextPage() }
+            }
+        } else {
+            hotKey?.unregister()
+            hotKey = nil
+        }
+    }
+
+    private func showTapStatus(_ avail: TapDetector.Availability) {
+        switch avail {
+        case .available: settings.tapStatus = "Working. Tap twice on the palm rest or lid edge."
+        case .needsAdmin: settings.tapStatus = "Tap isn't available on this Mac without admin rights."
+        case .unsupported: settings.tapStatus = "This Mac has no readable motion sensor."
+        case .unknown: settings.tapStatus = "Checking the motion sensor…"
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         spotify?.stop()
         bluetooth?.stop()
         output?.stop()
+        claude?.stop()
+        tap?.stop()
+        hotKey?.unregister()
         panel?.hide()
     }
 
@@ -67,7 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.hidePausedAfter = settings.hidePausedAfter
         model.showDeviceToasts = settings.showDeviceToasts
         model.toastDuration = settings.toastSeconds
+        model.showClaudeFinishedToasts = settings.claudeFinishedToasts
         panel?.hoverDelay = settings.hoverDelay
+        if tap != nil, panel != nil { applyInputSettings() }
     }
 
     private func isAnotherInstanceRunning() -> Bool {

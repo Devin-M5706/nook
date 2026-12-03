@@ -12,6 +12,9 @@ final class SettingsStore {
         static let showDeviceToasts = "showDeviceToasts"
         static let toastSeconds = "toastSeconds"
         static let hoverDelay = "hoverDelay"
+        static let claudeFinishedToasts = "claudeFinishedToasts"
+        static let tapToSwitch = "tapToSwitch"
+        static let hotkeyEnabled = "hotkeyEnabled"
     }
 
     /// Minutes a paused track keeps its pill. 0 = hide immediately, -1 = never hide.
@@ -20,6 +23,15 @@ final class SettingsStore {
     var toastSeconds: Double { didSet { save(toastSeconds, Key.toastSeconds) } }
     /// Seconds the cursor rests on the notch before it expands.
     var hoverDelay: Double { didSet { save(hoverDelay, Key.hoverDelay) } }
+    /// Pop the island when a Claude Code session finishes and waits for you.
+    var claudeFinishedToasts: Bool { didSet { save(claudeFinishedToasts, Key.claudeFinishedToasts) } }
+    /// Double-tap the MacBook to switch pages (only if the sensor is readable).
+    var tapToSwitch: Bool { didSet { save(tapToSwitch, Key.tapToSwitch) } }
+    /// Control-Option-Space switches pages.
+    var hotkeyEnabled: Bool { didSet { save(hotkeyEnabled, Key.hotkeyEnabled) } }
+
+    /// Set by AppDelegate after probing the motion sensor; shown in Settings.
+    var tapStatus: String?
 
     /// Mirrors SMAppService; only works from a bundled .app.
     private(set) var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
@@ -36,11 +48,17 @@ final class SettingsStore {
             Key.showDeviceToasts: true,
             Key.toastSeconds: 3.5,
             Key.hoverDelay: 0.1,
+            Key.claudeFinishedToasts: true,
+            Key.tapToSwitch: true,
+            Key.hotkeyEnabled: true,
         ])
         hidePausedMinutes = defaults.integer(forKey: Key.hidePausedMinutes)
         showDeviceToasts = defaults.bool(forKey: Key.showDeviceToasts)
         toastSeconds = defaults.double(forKey: Key.toastSeconds)
         hoverDelay = defaults.double(forKey: Key.hoverDelay)
+        claudeFinishedToasts = defaults.bool(forKey: Key.claudeFinishedToasts)
+        tapToSwitch = defaults.bool(forKey: Key.tapToSwitch)
+        hotkeyEnabled = defaults.bool(forKey: Key.hotkeyEnabled)
     }
 
     var hidePausedAfter: TimeInterval? {

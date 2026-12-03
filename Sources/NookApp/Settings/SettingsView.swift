@@ -25,6 +25,18 @@ struct SettingsView: View {
                         .frame(width: 36, alignment: .trailing)
                 }
             }
+            Section("Claude Code") {
+                Toggle("Tell me when a session finishes", isOn: $settings.claudeFinishedToasts)
+            }
+            Section("Switching pages") {
+                Toggle("Double-tap the MacBook to switch", isOn: $settings.tapToSwitch)
+                if let status = settings.tapStatus {
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
+                Text("You can also swipe sideways with two fingers on the open island, or click the dots.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Notch") {
                 LabeledContent("Hover before opening") {
                     Slider(value: $settings.hoverDelay, in: 0...0.6, step: 0.05) { EmptyView() }
