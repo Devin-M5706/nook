@@ -33,6 +33,16 @@ struct SettingsView: View {
                 if let status = settings.tapStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)
                 }
+                LabeledContent("Knock strength needed") {
+                    Slider(value: $settings.tapSensitivity, in: 0.5...3, step: 0.25) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Text("Firm").font(.caption2)
+                    } maximumValueLabel: {
+                        Text("Light").font(.caption2)
+                    }
+                }
+                .disabled(!settings.tapToSwitch)
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
                 Text("You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)

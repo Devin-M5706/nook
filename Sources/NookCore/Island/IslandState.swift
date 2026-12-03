@@ -24,6 +24,9 @@ public struct IslandState: Equatable, Sendable {
     public var page: IslandPage
     /// At least one Claude Code session is working right now.
     public var claudeActive: Bool
+    /// Opened by a tap or hotkey rather than the cursor: stays open for a moment even
+    /// though the cursor isn't over it.
+    public var peeking: Bool = false
 
     public init(musicVisible: Bool = false, hovering: Bool = false, toast: DeviceEvent? = nil,
                 claudeToast: ClaudeSession? = nil, page: IslandPage = .music, claudeActive: Bool = false) {

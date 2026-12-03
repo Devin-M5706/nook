@@ -65,12 +65,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claude.start()
 
         // Page switching: double-tap the MacBook, ⌃⌥Space, swipe (in HoverTracker), dots.
-        tap.onDoubleTap = { [weak self] in self?.model.nextPage() }
+        tap.onDoubleTap = { [weak self] in self?.switchPageVisibly() }
         tap.onAvailabilityChange = { [weak self] avail in self?.showTapStatus(avail) }
         applyInputSettings()
     }
 
+    /// Knock or hotkey: switch page and pop the island open briefly so you see it.
+    private func switchPageVisibly() {
+        model.nextPage()
+        model.peek()
+    }
+
     private func applyInputSettings() {
+        tap.sensitivity = settings.tapSensitivity
         if settings.tapToSwitch {
             if !tap.isRunning { showTapStatus(tap.start()) }
         } else {
@@ -80,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settings.hotkeyEnabled {
             if hotKey == nil {
                 // nil if another app already owns ⌃⌥Space; the toggle then just does nothing.
-                hotKey = HotKey { [weak self] in self?.model.nextPage() }
+                hotKey = HotKey { [weak self] in self?.switchPageVisibly() }
             }
         } else {
             hotKey?.unregister()
@@ -90,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showTapStatus(_ avail: TapDetector.Availability) {
         switch avail {
-        case .available: settings.tapStatus = "Working. Tap twice on the palm rest or lid edge."
+        case .available: settings.tapStatus = "Working. Knock twice, quickly, beside the trackpad."
         case .needsAdmin: settings.tapStatus = "Tap isn't available on this Mac without admin rights."
         case .unsupported: settings.tapStatus = "This Mac has no readable motion sensor."
         case .unknown: settings.tapStatus = "Checking the motion sensor…"

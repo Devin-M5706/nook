@@ -37,6 +37,7 @@ final class IslandModel {
     @ObservationIgnored private let artworkLoader = ArtworkLoader()
     @ObservationIgnored private var pausedSince: Date?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var peekTask: Task<Void, Never>?
     @ObservationIgnored private var pauseTimer: Task<Void, Never>?
     @ObservationIgnored private var artworkURL: URL?
 
@@ -105,6 +106,24 @@ final class IslandModel {
     }
 
     func nextPage() { setPage(state.page.next) }
+
+    /// Open the island briefly without a hover (after a tap or hotkey) so the page
+    /// switch is visible. If the cursor is already over it, it's a real hover: no-op.
+    func peek(for seconds: TimeInterval = 1.6) {
+        peekTask?.cancel()
+        if state.hovering && !state.peeking { return }
+        withAnimation(IslandAnimation.morph) {
+            state.peeking = true
+            state.hovering = true
+        }
+        peekTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            // Clearing the flag lets HoverTracker collapse it, unless the cursor has
+            // moved onto the island in the meantime.
+            self.state.peeking = false
+        }
+    }
     func previousPage() { setPage(state.page.previous) }
 
     private func showToast(_ set: (inout IslandState) -> Void,
@@ -129,6 +148,7 @@ final class IslandModel {
     }
 
     func setHovering(_ hovering: Bool) {
+        if !hovering { state.peeking = false }
         guard state.hovering != hovering else { return }
         withAnimation(IslandAnimation.morph) { state.hovering = hovering }
     }

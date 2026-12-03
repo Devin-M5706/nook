@@ -15,6 +15,7 @@ final class SettingsStore {
         static let claudeFinishedToasts = "claudeFinishedToasts"
         static let tapToSwitch = "tapToSwitch"
         static let hotkeyEnabled = "hotkeyEnabled"
+        static let tapSensitivity = "tapSensitivity"
     }
 
     /// Minutes a paused track keeps its pill. 0 = hide immediately, -1 = never hide.
@@ -29,6 +30,8 @@ final class SettingsStore {
     var tapToSwitch: Bool { didSet { save(tapToSwitch, Key.tapToSwitch) } }
     /// Control-Option-Space switches pages.
     var hotkeyEnabled: Bool { didSet { save(hotkeyEnabled, Key.hotkeyEnabled) } }
+    /// 1 = default; higher registers lighter knocks.
+    var tapSensitivity: Double { didSet { save(tapSensitivity, Key.tapSensitivity) } }
 
     /// Set by AppDelegate after probing the motion sensor; shown in Settings.
     var tapStatus: String?
@@ -51,6 +54,7 @@ final class SettingsStore {
             Key.claudeFinishedToasts: true,
             Key.tapToSwitch: true,
             Key.hotkeyEnabled: true,
+            Key.tapSensitivity: 1.0,
         ])
         hidePausedMinutes = defaults.integer(forKey: Key.hidePausedMinutes)
         showDeviceToasts = defaults.bool(forKey: Key.showDeviceToasts)
@@ -59,6 +63,7 @@ final class SettingsStore {
         claudeFinishedToasts = defaults.bool(forKey: Key.claudeFinishedToasts)
         tapToSwitch = defaults.bool(forKey: Key.tapToSwitch)
         hotkeyEnabled = defaults.bool(forKey: Key.hotkeyEnabled)
+        tapSensitivity = defaults.double(forKey: Key.tapSensitivity)
     }
 
     var hidePausedAfter: TimeInterval? {

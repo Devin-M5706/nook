@@ -126,7 +126,8 @@ final class HoverTracker {
 
         if model.state.hovering {
             cancelExpand()
-            if dragging || Self.contains(rect.insetBy(dx: -collapseMargin, dy: -collapseMargin), p) {
+            if dragging || model.state.peeking
+                || Self.contains(rect.insetBy(dx: -collapseMargin, dy: -collapseMargin), p) {
                 cancelCollapse()
             } else {
                 scheduleCollapse()
@@ -230,7 +231,7 @@ final class HoverTracker {
                 guard let self else { return }
                 self.collapseWork = nil
                 let keep = self.currentRect().insetBy(dx: -self.collapseMargin, dy: -self.collapseMargin)
-                if !self.dragging, !Self.contains(keep, NSEvent.mouseLocation) {
+                if !self.dragging, !self.model.state.peeking, !Self.contains(keep, NSEvent.mouseLocation) {
                     log.debug("collapse")
                     self.model.setHovering(false)
                 }
