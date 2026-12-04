@@ -73,6 +73,10 @@ struct IslandView: View {
                 ClaudeToastView(model: model, session: done)
                     .id("claude-done-\(done.pid)-\(done.updatedAt.timeIntervalSinceReferenceDate)")
                     .transition(transition)
+            } else if let version = model.state.updateToast {
+                UpdateToastView(model: model, version: version)
+                    .id("update-\(version)")
+                    .transition(transition)
             }
         case .expanded:
             ExpandedView(model: model, namespace: namespace)

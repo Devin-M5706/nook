@@ -4,10 +4,6 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings: SettingsStore
 
-    /// System alert sounds in /System/Library/Sounds.
-    static let timerSounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero",
-                              "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
-
     var body: some View {
         Form {
             Section("Music") {
@@ -32,6 +28,11 @@ struct SettingsView: View {
             }
             Section("Claude Code") {
                 Toggle("Tell me when a session finishes", isOn: $settings.claudeFinishedToasts)
+                Picker("Sound when a session finishes", selection: $settings.claudeFinishedSound) {
+                    Text("None").tag("")
+                    ForEach(SoundPlayer.systemSounds, id: \.self) { Text($0).tag($0) }
+                }
+                .onChange(of: settings.claudeFinishedSound) { _, name in SoundPlayer.play(name) }
                 #if APP_STORE
                 HStack {
                     Text(settings.claudeFolderGranted ? "Reading your Claude folder" : "Nook needs your permission to read ~/.claude")
@@ -53,12 +54,9 @@ struct SettingsView: View {
                 Toggle("Start the next phase automatically", isOn: $settings.pomodoroAutoStart)
                 Picker("Alarm sound", selection: $settings.timerSound) {
                     Text("None").tag("")
-                    ForEach(Self.timerSounds, id: \.self) { Text($0).tag($0) }
+                    ForEach(SoundPlayer.systemSounds, id: \.self) { Text($0).tag($0) }
                 }
-                .onChange(of: settings.timerSound) { _, name in
-                    guard !name.isEmpty else { return }
-                    (NSSound(named: NSSound.Name(name))?.copy() as? NSSound)?.play()
-                }
+                .onChange(of: settings.timerSound) { _, name in SoundPlayer.play(name) }
                 Picker("Ring for", selection: $settings.timerRingSeconds) {
                     Text("5 seconds").tag(5)
                     Text("10 seconds").tag(10)
@@ -111,6 +109,9 @@ struct SettingsView: View {
                     Text(err).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            #if !APP_STORE
+            UpdateSettingsSection(settings: settings)
+            #endif
             Section {
                 Text("Nook controls Spotify through macOS Automation. If the controls don't respond, allow Nook under System Settings → Privacy & Security → Automation → Spotify.")
                     .font(.caption)

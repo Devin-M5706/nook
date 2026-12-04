@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/icon.png" width="128" alt="Nook's app icon"></p>
+
 # Nook
 
 A free, open-source notch island for MacBooks. It shows what Spotify is playing, gives
@@ -84,6 +86,18 @@ First launch:
 3. Nook lives in the menu bar (capsule icon): Settings, launch at login, Quit.
 
 If you also run Alcove or a similar app, quit it: two apps can't both own the notch.
+
+### Updating
+
+Nook checks GitHub once a day. When there is a newer build, the menu-bar menu offers
+**Update to vX…**, which installs the newest build of main in one click. Every change
+merged to main is published automatically. Re-running the install command also updates.
+
+You can turn the check off in Settings → Updates. It is Nook's only network request besides
+album artwork, and it sends nothing about you: one plain GET to api.github.com.
+
+If you installed before v0.4, re-run the install command once to get the updater. macOS
+may ask again for the Spotify Automation permission after an update.
 
 ## Your own critter
 

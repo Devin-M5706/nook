@@ -25,6 +25,8 @@ final class SettingsStore {
         static let pomodoroAutoStart = "pomodoroAutoStart"
         static let timerSound = "timerSound"
         static let timerRingSeconds = "timerRingSeconds"
+        static let claudeFinishedSound = "claudeFinishedSound"
+        static let autoCheckUpdates = "autoCheckUpdates"
     }
 
     /// Minutes a paused track keeps its pill. 0 = hide immediately, -1 = never hide.
@@ -61,6 +63,14 @@ final class SettingsStore {
     var timerSound: String { didSet { save(timerSound, Key.timerSound) } }
     /// Seconds the timer keeps ringing unless dismissed.
     var timerRingSeconds: Int { didSet { save(timerRingSeconds, Key.timerRingSeconds) } }
+    /// System sound played when a Claude Code session finishes; "" = silent.
+    var claudeFinishedSound: String { didSet { save(claudeFinishedSound, Key.claudeFinishedSound) } }
+    /// Check GitHub for a newer Nook at launch and once a day (not in the App Store build).
+    var autoCheckUpdates: Bool { didSet { save(autoCheckUpdates, Key.autoCheckUpdates) } }
+    #if !APP_STORE
+    /// Set by AppDelegate; Settings shows its status and buttons.
+    @ObservationIgnored var updater: UpdateController?
+    #endif
     /// Opens the calibration window (set by AppDelegate).
     @ObservationIgnored var onCalibrate: (() -> Void)?
     /// App Store build: ask for access to the Claude folder.
@@ -97,6 +107,8 @@ final class SettingsStore {
             Key.pomodoroAutoStart: false,
             Key.timerSound: "Glass",
             Key.timerRingSeconds: 10,
+            Key.claudeFinishedSound: "Tink",
+            Key.autoCheckUpdates: true,
         ])
         hidePausedMinutes = defaults.integer(forKey: Key.hidePausedMinutes)
         showDeviceToasts = defaults.bool(forKey: Key.showDeviceToasts)
@@ -114,6 +126,8 @@ final class SettingsStore {
         pomodoroAutoStart = defaults.bool(forKey: Key.pomodoroAutoStart)
         timerSound = defaults.string(forKey: Key.timerSound) ?? "Glass"
         timerRingSeconds = defaults.integer(forKey: Key.timerRingSeconds)
+        claudeFinishedSound = defaults.string(forKey: Key.claudeFinishedSound) ?? "Tink"
+        autoCheckUpdates = defaults.bool(forKey: Key.autoCheckUpdates)
     }
 
     var hidePausedAfter: TimeInterval? {

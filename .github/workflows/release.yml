@@ -1,44 +1,109 @@
 name: Release
-# Push a tag like v0.2.0 and this builds Nook.app and publishes it as a GitHub Release.
+# Builds Nook.app and publishes it as a GitHub Release, marked latest:
+#   - push a tag like v0.4.0: release v0.4.0 from that tag;
+#   - merge to main: release v<major>.<minor>.<run number>, tagged at the merged commit, so
+#     the in-app updater (which reads releases/latest) always sees current main.
+# Put [skip release] in the head commit message to skip a main release.
 # install.sh downloads releases/latest/download/Nook.zip, so the asset name must stay Nook.zip.
 on:
   push:
     tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false  # queue: never cancel a release mid-publish
+
 jobs:
   release:
     runs-on: macos-15
+    # Tag pushes always run. Main pushes and manual runs on main run unless skipped.
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.ref == 'refs/heads/main' &&
+       !contains(github.event.head_commit.message || '', '[skip release]'))
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags are needed to compute the version
 
       - name: Test
         run: ./scripts/test.sh
 
-      - name: Stamp version from tag
-        # v0.2.0 -> CFBundleShortVersionString 0.2.0, so About and Finder match the release.
+      - name: Compute and stamp version
+        # Tag v0.4.0 -> 0.4.0. Main: the newest vX.Y.Z tag gives X.Y, and the patch is the
+        # workflow's run number. Run numbers only grow, so versions stay monotonic within a
+        # minor, and a CI-made tag never feeds its own patch back into the next one.
         run: |
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" Support/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_NUMBER}" Support/Info.plist
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#v}"
+          else
+            BASE="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)"
+            BASE="${BASE:-v0.0.0}"
+            IFS=. read -r MAJOR MINOR BASE_PATCH <<< "${BASE#v}"
+            BASE_PATCH="${BASE_PATCH%%[!0-9]*}"
+            PATCH="$GITHUB_RUN_NUMBER"
+            if [ "$PATCH" -le "${BASE_PATCH:-0}" ]; then
+              echo "::error::Run number $PATCH is not above $BASE's patch; tag a new minor (vX.Y+1.0)."
+              exit 1
+            fi
+            VERSION="$MAJOR.$MINOR.$PATCH"
+            TAG="v$VERSION"
+            if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+              echo "::error::Tag $TAG already exists (base $BASE, run $GITHUB_RUN_NUMBER)."
+              exit 1
+            fi
+            echo "Base tag $BASE, run $GITHUB_RUN_NUMBER -> $TAG"
+          fi
+          {
+            echo "VERSION=$VERSION"
+            echo "TAG=$TAG"
+            echo "NOOK_VERSION_STAMP=$VERSION" # bundle.sh uses this instead of git describe
+          } >> "$GITHUB_ENV"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Support/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" Support/Info.plist
 
       - name: Bundle app
         run: ./scripts/bundle.sh release
 
       - name: Check bundle
         run: |
+          set -euo pipefail
           test -f dist/Nook.app/Contents/Resources/AppIcon.icns
+          cmp dist/Nook.app/Contents/Resources/AppIcon.icns Support/AppIcon.icns
           /usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" dist/Nook.app/Contents/Info.plist
+          BUILT="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" dist/Nook.app/Contents/Info.plist)"
+          if [ "$BUILT" != "$VERSION" ]; then
+            echo "::error::Bundle version is $BUILT, expected $VERSION."
+            exit 1
+          fi
           codesign --verify --deep dist/Nook.app
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" dist/Nook.zip \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Nook $TAG" \
-            --generate-notes \
-            --verify-tag
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$TAG" dist/Nook.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Nook $TAG" \
+              --generate-notes \
+              --latest \
+              --verify-tag
+          else
+            # Creates the tag at the merged commit. Notes list PRs merged since the last release;
+            # the in-app "What's new" shows them.
+            gh release create "$TAG" dist/Nook.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Nook $TAG" \
+              --generate-notes \
+              --latest
+          fi

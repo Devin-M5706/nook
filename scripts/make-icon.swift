@@ -1,13 +1,15 @@
 #!/usr/bin/env swift
-// Draws Nook's app icon with CoreGraphics and writes Support/AppIcon.icns.
+// Draws Nook's original capsule icon with CoreGraphics. This is NOT the app icon any more:
+// the app icon is Support/AppIcon.icns (the cat), committed as a binary. This script is kept
+// so the capsule artwork stays reproducible.
 //
-//   swift scripts/make-icon.swift              # writes Support/AppIcon.icns only
-//   swift scripts/make-icon.swift <outdir>     # also keeps the iconset and a preview
+//   swift scripts/make-icon.swift <outdir>
 //
 // Produces <outdir>/AppIcon.iconset (every size macOS wants, 16...1024 at @1x/@2x),
 // runs `iconutil -c icns` to make <outdir>/AppIcon.icns, and also writes
-// <outdir>/AppIcon-1024.png as a preview. Run it from the repo root. Everything is drawn as vectors at each size,
-// so the small sizes are rendered, not downscaled.
+// <outdir>/AppIcon-1024.png as a preview. Everything is drawn as vectors at each size,
+// so the small sizes are rendered, not downscaled. It never writes into Support/ unless
+// you pass Support yourself.
 //
 // Design: a Big Sur style rounded square (continuous corners, Apple's 824/1024 grid),
 // dark charcoal gradient, and a glossy black "island" pill holding a tiny album-art tile
@@ -256,11 +258,13 @@ func renderPNG(pixels: Int, to url: URL) throws {
 
 // MARK: - Main
 
-// With no argument the icon goes straight into Support/ and the intermediates (iconset,
-// preview PNG) are removed afterwards, so the repo only gains AppIcon.icns.
-let explicitOut = CommandLine.arguments.count > 1
-let outDir = URL(fileURLWithPath: explicitOut ? CommandLine.arguments[1] : "Support",
-                 isDirectory: true)
+// The output directory is required, so running this can't overwrite the app icon by accident.
+guard CommandLine.arguments.count > 1 else {
+    FileHandle.standardError.write(
+        "usage: swift scripts/make-icon.swift <outdir>\n".data(using: .utf8)!)
+    exit(2)
+}
+let outDir = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let iconset = outDir.appendingPathComponent("AppIcon.iconset", isDirectory: true)
 let fm = FileManager.default
 try? fm.removeItem(at: iconset)
@@ -282,9 +286,5 @@ task.waitUntilExit()
 guard task.terminationStatus == 0 else {
     FileHandle.standardError.write("iconutil failed\n".data(using: .utf8)!)
     exit(1)
-}
-if !explicitOut {
-    try? fm.removeItem(at: iconset)
-    try? fm.removeItem(at: outDir.appendingPathComponent("AppIcon-1024.png"))
 }
 print("Wrote \(icns.path)")
