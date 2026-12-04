@@ -4,6 +4,12 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings: SettingsStore
 
+    /// 640 pt, or less on a short screen (leaves room for the menu bar and Dock).
+    static var windowHeight: CGFloat {
+        let visible = NSScreen.main?.visibleFrame.height ?? 800
+        return min(640, visible - 80)
+    }
+
     var body: some View {
         Form {
             Section("Music") {
@@ -120,7 +126,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
+        // A fixed height: the grouped Form scrolls. Growing to fit made the window taller
+        // than a 13" screen once the Timer and Updates sections were added.
+        .frame(width: 440, height: Self.windowHeight)
     }
 }
