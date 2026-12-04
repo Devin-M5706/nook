@@ -34,6 +34,11 @@ enum SnapshotRenderer {
         let empty = PlayerSnapshot(isRunning: true, state: .stopped, track: nil, position: 0,
                                    capturedAt: Date(), volume: 50, shuffling: false, repeating: false)
 
+        func updateToast(_ model: IslandModel) -> IslandModel {
+            model.handle(updateAvailable: "0.4.57")
+            return model
+        }
+
         func make(_ snap: PlayerSnapshot, artwork: NSImage? = art, hovering: Bool = false,
                   toast: DeviceEvent? = nil, output: String? = "Test AirPods Pro",
                   page: IslandPage = .music, claude: ClaudeSnapshot? = nil,
@@ -86,6 +91,7 @@ enum SnapshotRenderer {
             ("27-compact-timer", make(.notRunning, page: .timer, timer: pomodoroMidFocus)),
             ("28-toast-timer-done", make(playing, page: .timer, timer: pomodoroAlert)),
             ("29-expanded-music-tabs-timer-active", make(playing, hovering: true, timer: pomodoroMidFocus)),
+            ("30-toast-update", updateToast(make(playing))),
         ]
 
         _ = write(SparkFrames(), to: outputDir.appendingPathComponent("20-spark-frames.png"))

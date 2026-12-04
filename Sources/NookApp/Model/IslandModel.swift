@@ -54,6 +54,9 @@ final class IslandModel {
     /// expanded / toast / compact stretch lasted.
     @ObservationIgnored private var modeSpan: Span?
     @ObservationIgnored private let log = TraceLog(category: "island")
+    @ObservationIgnored private var claudeBeepThrottle = BeepThrottle()
+    /// Held so the finished-session beep isn't deallocated mid-play.
+    @ObservationIgnored private var claudeFinishedPlayer: NSSound?
 
     init(metrics: IslandMetrics, timer: TimerModel? = nil) {
         self.metrics = metrics
@@ -129,11 +132,20 @@ final class IslandModel {
 
     /// A Claude Code session finished its turn and is waiting for you.
     func handle(claudeFinished session: ClaudeSession) {
+        playClaudeFinishedSound()
         guard showClaudeFinishedToasts else { return }
         showToast {
             $0.toast = nil
             $0.claudeToast = session
         } isCurrent: { $0.claudeToast == session } clear: { $0.claudeToast = nil }
+    }
+
+    /// Beeps for a finished session, unless sound is off, a timer alert is ringing (the
+    /// two would clash), or another session beeped moments ago.
+    private func playClaudeFinishedSound() {
+        guard let name = claudeFinishedSound, state.timerAlert == nil,
+              claudeBeepThrottle.shouldFire(at: Date()) else { return }
+        claudeFinishedPlayer = SoundPlayer.play(name)
     }
 
     /// A newer Nook was found: a short toast (the menu and Settings keep offering it).

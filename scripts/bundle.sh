@@ -21,6 +21,18 @@ if [ -f Support/AppIcon.icns ]; then
     || /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$PLIST"
 fi
 
+# Version shown in About and Finder, and compared by the in-app updater. Stamped only in
+# the built copy, never in Support/Info.plist. CI sets NOOK_VERSION_STAMP; local builds use
+# the nearest tag. A shallow clone without tags keeps whatever Support/Info.plist says.
+VERSION_STAMP="${NOOK_VERSION_STAMP:-}"
+if [ -z "$VERSION_STAMP" ]; then
+  VERSION_STAMP="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+  VERSION_STAMP="${VERSION_STAMP#v}"
+fi
+if [ -n "$VERSION_STAMP" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION_STAMP" "$APP/Contents/Info.plist"
+fi
+
 # Ad-hoc signature: free, and enough for the Automation (Apple Events) permission
 # prompt to remember its answer across launches of the same build.
 codesign --force --deep --sign - --entitlements Support/Nook.entitlements "$APP"

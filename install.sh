@@ -3,7 +3,10 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/Devin-M5706/nook/main/install.sh | bash
 #
+# Re-running the same command installs the newest version over the old one.
+#
 # Options (pass after `bash -s --` when piping, e.g. `... | bash -s -- --uninstall`):
+#   --update         same as no option: install the newest version
 #   --uninstall      quit Nook, remove the app and its settings
 #   -h, --help       show this help
 #
@@ -41,6 +44,7 @@ Install Nook, the notch island for Spotify and AirPods.
   curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash
   curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --uninstall
 
+Re-running the install command (or passing --update) installs the newest version.
 Environment: NOOK_VERSION=v0.2.0 pins a release; NOOK_INSTALL_DIR=<dir> installs elsewhere.
 EOF
 }
@@ -181,6 +185,10 @@ install_nook() {
   # curl doesn't set the quarantine flag, but a browser-downloaded zip would. Clearing it
   # avoids the "can't be opened" dialog for this ad-hoc signed build.
   xattr -dr com.apple.quarantine "$dest/$APP_NAME.app" 2>/dev/null || true
+  # Make Finder and the Dock pick up a changed icon instead of showing a cached one.
+  touch "$dest/$APP_NAME.app"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+    -f "$dest/$APP_NAME.app" >/dev/null 2>&1 || true
   ok "Installed $APP_NAME"
 
   if [ -z "${NOOK_NO_LAUNCH:-}" ]; then
@@ -194,6 +202,7 @@ install_nook() {
   say "  2. Nook lives in the menu bar (capsule icon): Settings, launch at login, Quit."
   say "  3. Hover the notch while music plays to open the player."
   say ""
+  say "${DIM}From v0.4 on, Nook updates itself: menu-bar menu > Check for Updates…${RESET}"
   say "${DIM}Running Alcove or another notch app? Quit it: only one app can own the notch.${RESET}"
   say "${DIM}Uninstall any time: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash -s -- --uninstall${RESET}"
 }
@@ -227,7 +236,7 @@ uninstall_nook() {
 
 main() {
   case "${1:-}" in
-    "")          install_nook ;;
+    ""|--update) install_nook ;;
     --uninstall) uninstall_nook ;;
     -h|--help)   usage ;;
     *)           die "Unknown option: $1 (try --help)" ;;

@@ -11,8 +11,13 @@ public struct BeepThrottle: Sendable {
         self.interval = interval
     }
 
-    /// true (and records `now`) if a beep may play now.
+    /// true (and records `now`) if a beep may play now. A blocked call records nothing,
+    /// so it never extends the quiet window. A clock that went backwards lets it through.
     public mutating func shouldFire(at now: Date) -> Bool {
-        fatalError("TODO(beep agent)")
+        if let lastFired, now >= lastFired, now.timeIntervalSince(lastFired) < interval {
+            return false
+        }
+        lastFired = now
+        return true
     }
 }

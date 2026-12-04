@@ -236,8 +236,7 @@ final class TimerModel {
 
     private func play(_ name: String) {
         sound?.stop()
-        sound = NSSound(named: NSSound.Name(name))?.copy() as? NSSound
-        sound?.play()
+        sound = SoundPlayer.play(name)
     }
 
     private func silence() {
