@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var calibrationWindow: NSWindow?
     private var settings: SettingsStore!
     private var statusItem: StatusItemController!
+    #if !APP_STORE
+    private var updater: UpdateController!
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if isAnotherInstanceRunning() {
@@ -45,6 +48,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.show()
         panel.hoverDelay = settings.hoverDelay
         statusItem = StatusItemController(settings: settings)
+        #if !APP_STORE
+        updater = UpdateController(
+            currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+        updater.autoCheck = settings.autoCheckUpdates
+        updater.onUpdateFound = { [weak self] release in
+            self?.model.handle(updateAvailable: release.version.description)
+        }
+        settings.updater = updater
+        statusItem.updater = updater
+        updater.start()
+        #endif
 
         model.attach(player: spotify)
         spotify.start()
@@ -181,6 +195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.showDeviceToasts = settings.showDeviceToasts
         model.toastDuration = settings.toastSeconds
         model.showClaudeFinishedToasts = settings.claudeFinishedToasts
+        model.claudeFinishedSound = settings.claudeFinishedSound.isEmpty ? nil : settings.claudeFinishedSound
+        #if !APP_STORE
+        updater?.autoCheck = settings.autoCheckUpdates
+        #endif
         model.timer.setConfig(settings.pomodoroConfig)
         model.timer.soundName = settings.timerSound.isEmpty ? nil : settings.timerSound
         model.timer.ringSeconds = TimeInterval(settings.timerRingSeconds)

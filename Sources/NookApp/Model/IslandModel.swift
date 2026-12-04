@@ -40,6 +40,8 @@ final class IslandModel {
     var showDeviceToasts = true
     var toastDuration: TimeInterval = 3.5
     var showClaudeFinishedToasts = true
+    /// System sound played when a Claude session finishes; nil = silent.
+    var claudeFinishedSound: String? = "Tink"
 
     @ObservationIgnored private var player: (any MediaPlayer)?
     @ObservationIgnored private let artworkLoader = ArtworkLoader()
@@ -132,6 +134,15 @@ final class IslandModel {
             $0.toast = nil
             $0.claudeToast = session
         } isCurrent: { $0.claudeToast == session } clear: { $0.claudeToast = nil }
+    }
+
+    /// A newer Nook was found: a short toast (the menu and Settings keep offering it).
+    func handle(updateAvailable version: String) {
+        showToast {
+            $0.toast = nil
+            $0.claudeToast = nil
+            $0.updateToast = version
+        } isCurrent: { $0.updateToast == version } clear: { $0.updateToast = nil }
     }
 
     // MARK: Pages

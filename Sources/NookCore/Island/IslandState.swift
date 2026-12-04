@@ -35,6 +35,8 @@ public struct IslandState: Equatable, Sendable {
     public var timerActive: Bool = false
     /// A timer finished and is ringing. Shown as a toast (mode `.toast`) until dismissed.
     public var timerAlert: TimerAlert?
+    /// "Nook v0.4.57 is out": the version string of a newly found update. A toast.
+    public var updateToast: String?
 
     public init(musicVisible: Bool = false, hovering: Bool = false, toast: DeviceEvent? = nil,
                 claudeToast: ClaudeSession? = nil, page: IslandPage = .music, claudeActive: Bool = false) {
@@ -48,7 +50,7 @@ public struct IslandState: Equatable, Sendable {
 
     public var mode: IslandMode {
         if hovering { return .expanded }
-        if toast != nil || claudeToast != nil || timerAlert != nil { return .toast }
+        if toast != nil || claudeToast != nil || timerAlert != nil || updateToast != nil { return .toast }
         if compactPage != nil { return .compact }
         return .idle
     }

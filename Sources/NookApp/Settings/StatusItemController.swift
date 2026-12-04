@@ -7,6 +7,10 @@ final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let settings: SettingsStore
     private var settingsWindow: NSWindow?
+    #if !APP_STORE
+    /// Set by AppDelegate. TODO(updater agent): "Check for Updates…" / "Update to vX…" items.
+    var updater: UpdateController?
+    #endif
 
     init(settings: SettingsStore) {
         self.settings = settings
