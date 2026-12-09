@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: NotchPanel!
     private var spotify: SpotifyController!
     private var bluetooth: BluetoothMonitor!
+    private let bluetoothPermission = BluetoothPermission()
     private var output: OutputDeviceMonitor!
     private var claude: ClaudeMonitor!
     private var tap: TapDetector!
@@ -113,8 +114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.model.apply(devices: devices)
             for d in devices { self.model.updateToastDevice(d) }
         }
-        bluetooth.start()
-        model.apply(devices: bluetooth.connected)
+        // Never call into IOBluetooth before permission is settled: it blocks launch
+        // until the user answers the prompt (see BluetoothPermission).
+        bluetoothPermission.whenAllowed { [weak self] in
+            guard let self else { return }
+            self.bluetooth.start()
+            self.model.apply(devices: self.bluetooth.connected)
+        }
 
         output.onChange = { [weak self] name in self?.model.apply(outputDeviceName: name) }
         output.start()
