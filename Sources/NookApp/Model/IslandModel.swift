@@ -27,6 +27,15 @@ final class IslandModel {
     // MARK: Assistant
     let assistant: AssistantModel
 
+    #if !APP_STORE
+    // MARK: Updates
+    /// Drives the expanded island's update pill. Views observe the controller directly.
+    @ObservationIgnored var updater: UpdateController?
+    #endif
+
+    /// The island's right-click menu is up: stay open while the cursor is on the menu.
+    @ObservationIgnored var contextMenuOpen = false
+
     // MARK: Island
     private(set) var state = IslandState() {
         didSet { if state.mode != oldValue.mode { traceModeChange(from: oldValue.mode) } }
@@ -260,8 +269,9 @@ final class IslandModel {
     }
 
     /// The expanded island must not collapse when the cursor leaves: the assistant is
-    /// listening or answering, or its text field has the keyboard.
-    var keepsOpen: Bool { state.showsAssistant && assistant.holdsIslandOpen }
+    /// listening or answering, or its text field has the keyboard; or its right-click menu
+    /// is open.
+    var keepsOpen: Bool { contextMenuOpen || (state.showsAssistant && assistant.holdsIslandOpen) }
 
     private func showToast(_ set: (inout IslandState) -> Void,
                            isCurrent: @escaping (IslandState) -> Bool,

@@ -166,6 +166,13 @@ private let minimal: [String: Any] = [
         #expect(UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(3600), now: now))
     }
 
+    @Test func checksEverySixHours() {
+        #expect(UpdatePolicy.checkInterval == 6 * 60 * 60)
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        #expect(!UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-5 * 3600), now: now))
+        #expect(UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-6 * 3600), now: now))
+    }
+
     @Test func notesSnippetCutsAtAWord() {
         #expect(UpdatePolicy.notesSnippet("  short  ") == "short")
         let long = String(repeating: "word ", count: 200)
@@ -252,5 +259,34 @@ private let minimal: [String: Any] = [
         }
         let noVersion: [String: Any] = ["CFBundleIdentifier": id]
         #expect(BundleCheck.problem(info: noVersion, bundleID: id, version: v("0.4.57")) != nil)
+    }
+}
+
+@Suite struct UpdatePillTests {
+    @Test func hiddenWithoutAnOffer() {
+        #expect(UpdatePill.resolve(offered: nil, installing: false, installFailed: false, dismissed: nil) == nil)
+    }
+
+    @Test func offersInstallsAndRetries() {
+        let ver = v("0.4.7")
+        #expect(UpdatePill.resolve(offered: ver, installing: false, installFailed: false, dismissed: nil) == .offer(ver))
+        #expect(UpdatePill.resolve(offered: ver, installing: true, installFailed: false, dismissed: nil) == .installing(ver))
+        #expect(UpdatePill.resolve(offered: ver, installing: false, installFailed: true, dismissed: nil) == .failed(ver))
+    }
+
+    @Test func dismissingHidesOnlyThatVersion() {
+        #expect(UpdatePill.resolve(offered: v("0.4.7"), installing: false, installFailed: false,
+                                   dismissed: v("0.4.7")) == nil)
+        // A newer release than the one dismissed shows again.
+        #expect(UpdatePill.resolve(offered: v("0.4.8"), installing: false, installFailed: false,
+                                   dismissed: v("0.4.7")) == .offer(v("0.4.8")))
+    }
+
+    @Test func titlesMatchTheMenu() {
+        #expect(UpdatePill.offer(v("0.4.7")).title == "Update to v0.4.7")
+        #expect(UpdatePill.menuTitle(v("0.4.7")) == "Update to Nook v0.4.7…")
+        #expect(UpdatePill.offer(v("0.4.7")).isActionable)
+        #expect(UpdatePill.failed(v("0.4.7")).isActionable)
+        #expect(!UpdatePill.installing(v("0.4.7")).isActionable)
     }
 }

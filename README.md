@@ -98,9 +98,12 @@ If you also run Alcove or a similar app, quit it: two apps can't both own the no
 
 ### Updating
 
-Nook checks GitHub once a day. When there is a newer build, the menu-bar menu offers
-**Update to vX…**, which installs the newest build of main in one click. Every change
-merged to main is published automatically. Re-running the install command also updates.
+Nook checks GitHub every six hours, when your Mac wakes and when Settings opens. When there
+is a newer build, the expanded island shows an **Update to vX** button beside the page
+dots, which installs the newest build of main in one click. The same item is in Nook's
+menu: the menu-bar icon, or right-click the notch (macOS hides menu-bar icons behind the
+notch when the menu bar is full). Every change merged to main is published automatically.
+Re-running the install command also updates.
 
 You can turn the check off in Settings → Updates. Besides album artwork and the questions
 you ask the assistant, it is Nook's only network request, and it sends nothing about you:

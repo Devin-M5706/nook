@@ -42,5 +42,6 @@ struct UpdateToastView: View {
         .accessibilityLabel(version.isEmpty ? "Nook update available" : "Nook \(version) is available")
     }
 
-    private static let tint = Color(red: 0.25, green: 0.6, blue: 1.0)
+    /// Shared with the expanded island's update pill.
+    static let tint = Color(red: 0.25, green: 0.6, blue: 1.0)
 }

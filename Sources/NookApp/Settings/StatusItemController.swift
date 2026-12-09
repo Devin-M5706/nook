@@ -2,17 +2,17 @@ import AppKit
 import NookCore
 import SwiftUI
 
-/// Menu-bar icon: the only visible way to reach settings or quit an LSUIElement app.
+/// Menu-bar icon, and the builder for Nook's menu. The same menu opens from a right-click
+/// on the island (`makeMenu()`), because macOS hides status items behind the notch when
+/// the menu bar is full, which can leave the island as the only way in.
 @MainActor
-final class StatusItemController: NSObject {
+final class StatusItemController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let settings: SettingsStore
     private var settingsWindow: NSWindow?
     #if !APP_STORE
     /// Set by AppDelegate. Drives "Check for Updates…" and "Update to Nook vX…".
     var updater: UpdateController?
-    /// Tags the update items so `menuNeedsUpdate` can replace them.
-    private static let updateItemTag = 0x4E4F4F4B
     #endif
 
     init(settings: SettingsStore) {
@@ -25,15 +25,40 @@ final class StatusItemController: NSObject {
             button.image?.isTemplate = true
         }
         let menu = NSMenu()
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        #if !APP_STORE
         menu.delegate = self
+        populate(menu)
+        item.menu = menu
+    }
+
+    /// A fresh copy of Nook's menu, for the island's right-click.
+    func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        populate(menu)
+        return menu
+    }
+
+    /// Rebuilt each time the status menu opens, so the update items match the status.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        populate(menu)
+    }
+
+    /// [Update to Nook vX…], Check for Updates…, Settings…, Nook on GitHub, Quit Nook.
+    private func populate(_ menu: NSMenu) {
+        #if !APP_STORE
+        if let updater {
+            for item in updateItems(for: updater.status) {
+                item.target = self
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
         #endif
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         let about = menu.addItem(withTitle: "Nook on GitHub", action: #selector(openGitHub), keyEquivalent: "")
         about.target = self
         menu.addItem(withTitle: "Quit Nook", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
     }
 
     @objc func openSettings() {
@@ -61,28 +86,12 @@ final class StatusItemController: NSObject {
 #if !APP_STORE
 // MARK: Updates
 
-extension StatusItemController: NSMenuDelegate {
-    /// Rebuild the update items (right after Settings…) from the current status.
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        for item in menu.items where item.tag == Self.updateItemTag {
-            menu.removeItem(item)
-        }
-        guard let updater, let settingsIndex = menu.items.firstIndex(where: { $0.action == #selector(openSettings) })
-        else { return }
-        var index = settingsIndex + 1
-        for item in updateItems(for: updater.status) {
-            item.tag = Self.updateItemTag
-            item.target = self
-            menu.insertItem(item, at: index)
-            index += 1
-        }
-    }
-
+extension StatusItemController {
     private func updateItems(for status: UpdateController.Status) -> [NSMenuItem] {
         let check = NSMenuItem(title: checkTitle(for: status), action: #selector(checkForUpdates), keyEquivalent: "")
         check.isEnabled = status != .checking && status != .installing
         guard case .available(let release) = status else { return [check] }
-        let install = NSMenuItem(title: "Update to Nook v\(release.version)…",
+        let install = NSMenuItem(title: UpdatePill.menuTitle(release.version),
                                  action: #selector(installUpdate), keyEquivalent: "")
         install.attributedTitle = NSAttributedString(string: install.title, attributes: [
             .font: NSFont.menuFont(ofSize: 0).withWeight(.semibold),

@@ -49,6 +49,20 @@ enum SnapshotRenderer {
             return model
         }
 
+        #if !APP_STORE
+        /// The expanded island with an update on offer (or installing): the header pill.
+        func updatePill(_ model: IslandModel, installing: Bool = false) -> IslandModel {
+            let updater = UpdateController(currentVersion: "0.4.0", defaults: UserDefaults(suiteName: "nook-snapshot")!)
+            let version = SemVer(major: 0, minor: 4, patch: 7)
+            updater.setPreview(offer: ReleaseInfo(version: version, tag: "v\(version)",
+                                                  pageURL: URL(string: "https://example.com/releases/v\(version)")!,
+                                                  zipURL: URL(string: "https://example.com/Nook.zip")),
+                               installing: installing)
+            model.updater = updater
+            return model
+        }
+        #endif
+
         func make(_ snap: PlayerSnapshot, artwork: NSImage? = art, hovering: Bool = false,
                   toast: DeviceEvent? = nil, output: String? = "Test AirPods Pro",
                   page: IslandPage = .music, claude: ClaudeSnapshot? = nil,
@@ -69,7 +83,7 @@ enum SnapshotRenderer {
             return model
         }
 
-        let shots: [(String, IslandModel)] = [
+        var shots: [(String, IslandModel)] = [
             ("1-idle", make(.notRunning)),
             ("2-compact-playing", make(playing)),
             ("3-compact-paused", make(paused)),
@@ -142,6 +156,15 @@ enum SnapshotRenderer {
                 $0.talkShortcutProblem = TalkShortcut.spotlightMessage
             }),
         ]
+
+        #if !APP_STORE
+        shots += [
+            ("39-expanded-update-pill", updatePill(make(playing, hovering: true))),
+            ("40-expanded-update-installing", updatePill(make(playing, hovering: true), installing: true)),
+            ("41-expanded-claude-update-pill", updatePill(make(playing, hovering: true, page: .claude,
+                                                                claude: claudeBusy))),
+        ]
+        #endif
 
         _ = write(SparkFrames(), to: outputDir.appendingPathComponent("20-spark-frames.png"))
         _ = write(CritterSheet(sprite: .builtin), to: outputDir.appendingPathComponent("21-critter-builtin.png"))
