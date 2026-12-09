@@ -54,7 +54,7 @@ final class NotchPanel {
         hosting.frame = CGRect(origin: .zero, size: size)
         hosting.autoresizingMask = [.width, .height]
         panel.contentView = hosting
-        hosting.onContextClick = { [weak self] event in self?.showContextMenu(for: event) }
+        panel.onContextClick = { [weak self] event in self?.showContextMenu(for: event) }
 
         tracker = HoverTracker(
             model: model,
@@ -255,24 +255,32 @@ final class IslandPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         frameRect
     }
-}
 
-/// Lets the first click on an inactive app's panel act on the control under it, and
-/// routes right-clicks and control-clicks to Nook's menu.
-final class FirstMouseHostingView: NSHostingView<IslandView> {
+    /// Right-clicks and control-clicks open Nook's menu. Caught here, at the window,
+    /// because the hosting view never sees them: AppKit hands a click to the deepest view
+    /// under the cursor, which is one of SwiftUI's own internal views, and those don't
+    /// pass right-clicks up. Overriding rightMouseDown on the hosting view shipped in
+    /// 0.4.8 and did nothing on a real Mac.
     var onContextClick: ((NSEvent) -> Void)?
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func rightMouseDown(with event: NSEvent) {
-        guard let onContextClick else { return super.rightMouseDown(with: event) }
-        onContextClick(event)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        guard event.modifierFlags.contains(.control), let onContextClick else {
-            return super.mouseDown(with: event)
+    override func sendEvent(_ event: NSEvent) {
+        if let onContextClick, Self.isContextClick(event) {
+            onContextClick(event)
+            return
         }
-        onContextClick(event)
+        super.sendEvent(event)
     }
+
+    static func isContextClick(_ event: NSEvent) -> Bool {
+        switch event.type {
+        case .rightMouseDown: return true
+        case .leftMouseDown: return event.modifierFlags.contains(.control)
+        default: return false
+        }
+    }
+}
+
+/// Lets the first click on an inactive app's panel act on the control under it.
+final class FirstMouseHostingView: NSHostingView<IslandView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
