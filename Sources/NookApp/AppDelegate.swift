@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var claude: ClaudeMonitor!
     private var tap: TapDetector!
     private var hotKey: HotKey?
+    /// Hold to talk to the assistant (⌘Space, when Spotlight doesn't own it).
+    private var talkHotKey: HotKey?
+    private var assistant: AssistantModel!
     private var calibrator: TapCalibrator?
     private var calibrationWindow: NSWindow?
     private var settings: SettingsStore!
@@ -39,8 +42,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         tap = TapDetector()
 
+        // Nothing here touches the keychain or asks for a permission: the assistant reads
+        // credentials when its page or Settings shows them, and asks for the microphone
+        // the first time talk is pressed.
+        let secrets = KeychainStore(service: KeychainStore.defaultService)
+        assistant = AssistantModel(store: secrets,
+                                   signIn: GoogleSignIn(config: .fromBundle(), store: secrets),
+                                   speech: true)
+        assistant.setProvider(settings.assistantProviderValue)
         model = IslandModel(metrics: IslandMetrics(screen: NotchPanel.preferredScreen()),
-                            timer: TimerModel(defaults: .standard))
+                            timer: TimerModel(defaults: .standard), assistant: assistant)
         applySettings()
         settings.onChange = { [weak self] in self?.applySettings() }
 
@@ -48,6 +59,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.show()
         panel.hoverDelay = settings.hoverDelay
         statusItem = StatusItemController(settings: settings)
+        settings.assistant = assistant
+        assistant.onProviderChange = { [weak self] p in self?.settings.assistantProvider = p.rawValue }
+        assistant.onOpenSettings = { [weak self] in self?.statusItem.openSettings() }
+        settings.onSettingsOpened = { [weak self] in self?.applyTalkShortcut() }
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyTalkShortcut() }
+        }
         #if !APP_STORE
         updater = UpdateController(
             currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
@@ -169,6 +188,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotKey?.unregister()
             hotKey = nil
         }
+        applyTalkShortcut()
+    }
+
+    /// Register ⌘Space for talking unless it's off or Spotlight owns it. Called at launch,
+    /// on settings changes, when Nook becomes active and when Settings opens, so turning
+    /// Spotlight's shortcut off takes effect without a relaunch.
+    private func applyTalkShortcut() {
+        var problem: String?
+        if !settings.assistantTalkHotkeyEnabled {
+            talkHotKey?.unregister()
+            talkHotKey = nil
+        } else if TalkShortcut.spotlightConflicts {
+            // Registering would fail or never fire while Spotlight has it.
+            talkHotKey?.unregister()
+            talkHotKey = nil
+            problem = TalkShortcut.spotlightMessage
+        } else {
+            if talkHotKey == nil {
+                talkHotKey = HotKey(keyCode: HotKey.talkKeyCode, modifiers: HotKey.talkModifiers,
+                                    onPress: { [weak self] in self?.talkPressed() },
+                                    onRelease: { [weak self] in self?.talkReleased() })
+            }
+            if talkHotKey == nil { problem = TalkShortcut.spotlightMessage }
+        }
+        if settings.assistantHotkeyProblem != problem { settings.assistantHotkeyProblem = problem }
+        if assistant.talkShortcutProblem != problem { assistant.talkShortcutProblem = problem }
+        if assistant.talkShortcutEnabled != settings.assistantTalkHotkeyEnabled {
+            assistant.talkShortcutEnabled = settings.assistantTalkHotkeyEnabled
+        }
+    }
+
+    /// Talk key down: open the island on the Assistant page and listen. A press while
+    /// already listening stops (Carbon can miss a release when a modifier is let go first).
+    private func talkPressed() {
+        if assistant.isListening {
+            assistant.endTalking()
+            return
+        }
+        model.showAssistant()
+        assistant.beginTalking()
+    }
+
+    private func talkReleased() {
+        assistant.endTalking()
     }
 
     private func showTapStatus(_ avail: TapDetector.Availability) {
@@ -187,6 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         claude?.stop()
         tap?.stop()
         hotKey?.unregister()
+        talkHotKey?.unregister()
+        assistant?.shutdown()
         panel?.hide()
     }
 
@@ -202,6 +267,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.timer.setConfig(settings.pomodoroConfig)
         model.timer.soundName = settings.timerSound.isEmpty ? nil : settings.timerSound
         model.timer.ringSeconds = TimeInterval(settings.timerRingSeconds)
+        assistant.setProvider(settings.assistantProviderValue)
+        assistant.speakAnswers = settings.assistantSpeakAnswers
+        assistant.geminiModel = settings.assistantGeminiModel
+        assistant.grokModel = settings.assistantGrokModel
         panel?.hoverDelay = settings.hoverDelay
         if tap != nil, panel != nil { applyInputSettings() }
     }

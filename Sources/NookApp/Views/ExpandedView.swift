@@ -10,7 +10,7 @@ struct ExpandedView: View {
 
     var body: some View {
         let m = model.metrics
-        let size = m.size(for: .expanded)
+        let size = m.size(for: .expanded, page: model.page)
         VStack(spacing: 0) {
             // The band the hardware notch covers. Nothing important goes here.
             Color.clear.frame(height: m.notch.height)
@@ -21,6 +21,7 @@ struct ExpandedView: View {
                 case .music: MusicPageView(model: model, namespace: namespace)
                 case .claude: ClaudePageView(model: model)
                 case .timer: TimerPageView(model: model)
+                case .assistant: AssistantPageView(model: model)
                 }
             }
             .padding(.horizontal, 22)

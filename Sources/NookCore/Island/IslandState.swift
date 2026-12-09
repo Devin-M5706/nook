@@ -33,6 +33,8 @@ public struct IslandState: Equatable, Sendable {
     /// A timer is running, paused part-way, or ringing: the Timer page has a live
     /// activity to show in the compact pill.
     public var timerActive: Bool = false
+    /// The assistant is listening, thinking or answering: its page has a live activity.
+    public var assistantActive: Bool = false
     /// A timer finished and is ringing. Shown as a toast (mode `.toast`) until dismissed.
     public var timerAlert: TimerAlert?
     /// "Nook v0.4.57 is out": the version string of a newly found update. A toast.
@@ -57,18 +59,21 @@ public struct IslandState: Equatable, Sendable {
 
     /// What the compact pill shows. The selected page stays put until it's switched
     /// again: Claude whenever Claude Code is installed, music whenever there's a track
-    /// to show, the timer whenever one is active. Only if the selected page has nothing
-    /// at all does another show (without changing the selection), in this order: music,
-    /// then an active timer, then a working Claude session. nil means nothing to show.
+    /// to show, the timer or the assistant whenever one is active. Only if the selected
+    /// page has nothing at all does another show (without changing the selection), in this
+    /// order: music, then an active timer, then an active assistant, then a working Claude
+    /// session. nil means nothing to show.
     public var compactPage: IslandPage? {
         switch page {
         case .claude where claudeAvailable: return .claude
         case .music where musicVisible: return .music
         case .timer where timerActive: return .timer
+        case .assistant where assistantActive: return .assistant
         default: break
         }
         if musicVisible { return .music }
         if timerActive { return .timer }
+        if assistantActive { return .assistant }
         if claudeActive { return .claude }
         return nil
     }

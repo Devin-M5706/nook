@@ -42,7 +42,13 @@ and the new artwork loads), press previous to go back.*
 
   ![The Timer tab: starting and pausing a pomodoro, running a 10-minute countdown, then the stopwatch](docs/images/nook-timer.gif)
 
-- **Switch tabs** (Music, Claude, Timer) by double-knocking on the MacBook (the motion
+- **Assistant tab**: ask Gemini or Grok a question by voice (hold ⌘Space, or click the
+  mic) or by typing. The answer streams into the island and is read aloud (turn that off
+  in Settings). Gemini uses Sign in with Google; Grok uses your xAI API key, kept in the
+  macOS Keychain. Spotlight owns ⌘Space by default: turn its shortcut off in System
+  Settings → Keyboard → Keyboard Shortcuts to use it for Nook. Nothing is sent until you
+  ask, and the microphone is only asked for the first time you talk.
+- **Switch tabs** (Music, Claude, Timer, Assistant) by double-knocking on the MacBook (the motion
   sensor; calibrate it in Settings), with ⌃⌥Space, by swiping on the island, or with the
   dots. The pill slides to the next tab and stays there.
 - Springy, Dynamic-Island-style morphs between every state. Respects Reduce Motion.
@@ -93,8 +99,9 @@ Nook checks GitHub once a day. When there is a newer build, the menu-bar menu of
 **Update to vX…**, which installs the newest build of main in one click. Every change
 merged to main is published automatically. Re-running the install command also updates.
 
-You can turn the check off in Settings → Updates. It is Nook's only network request besides
-album artwork, and it sends nothing about you: one plain GET to api.github.com.
+You can turn the check off in Settings → Updates. Besides album artwork and the questions
+you ask the assistant, it is Nook's only network request, and it sends nothing about you:
+one plain GET to api.github.com.
 
 If you installed before v0.4, re-run the install command once to get the updater. macOS
 may ask again for the Spotify Automation permission after an update.

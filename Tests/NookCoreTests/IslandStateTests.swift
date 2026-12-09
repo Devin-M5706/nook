@@ -131,4 +131,54 @@ private func snap(_ state: PlaybackState, running: Bool = true, track: Track? = 
         s.hovering = true
         #expect(s.mode == .expanded)
     }
+
+    @Test func selectedActiveAssistantWins() {
+        var s = IslandState(musicVisible: true, page: .assistant, claudeActive: true)
+        s.claudeAvailable = true
+        s.timerActive = true
+        s.assistantActive = true
+        #expect(s.compactPage == .assistant)
+        #expect(s.mode == .compact)
+    }
+
+    @Test func idleAssistantPageFallsBackToMusicThenTimer() {
+        var s = IslandState(musicVisible: true, page: .assistant)
+        #expect(s.compactPage == .music)
+        s.musicVisible = false
+        s.timerActive = true
+        #expect(s.compactPage == .timer)
+        #expect(s.page == .assistant)
+        s.timerActive = false
+        #expect(s.compactPage == nil)
+        #expect(s.mode == .idle)
+    }
+
+    @Test func activeAssistantShowsBeforeClaudeWhenSelectedPageIsEmpty() {
+        var s = IslandState(musicVisible: false, page: .timer, claudeActive: true)
+        s.assistantActive = true
+        #expect(s.compactPage == .assistant)
+        s.musicVisible = true
+        #expect(s.compactPage == .music)
+    }
+
+    @Test func assistantPageIsLastAndWraps() {
+        #expect(IslandPage.allCases.last == .assistant)
+        #expect(IslandPage.timer.next == .assistant)
+        #expect(IslandPage.assistant.next == .music)
+        #expect(IslandPage.music.previous == .assistant)
+    }
+
+    @Test func onlyTheAssistantPageIsTaller() {
+        for page in IslandPage.allCases where page != .assistant {
+            #expect(page.expandedContentHeight == 150)
+        }
+        #expect(IslandPage.assistant.expandedContentHeight > IslandPage.music.expandedContentHeight)
+    }
+
+    @Test func onlyTheAssistantPillIsWider() {
+        for page in IslandPage.allCases where page != .assistant {
+            #expect(page.compactEarExtra == 0)
+        }
+        #expect(IslandPage.assistant.compactEarExtra > 0)
+    }
 }

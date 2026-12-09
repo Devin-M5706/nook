@@ -16,10 +16,11 @@ final class HotKey {
     static let defaultModifiers = UInt32(controlKey | optionKey)
     static let defaultDisplay = "⌃⌥Space"
 
-    /// ⌃⌥⌘Space: hold to talk to the assistant.
+    /// ⌘Space: hold to talk to the assistant. Spotlight owns it by default; see
+    /// `SpotlightShortcut`.
     static let talkKeyCode = UInt32(kVK_Space)
-    static let talkModifiers = UInt32(controlKey | optionKey | cmdKey)
-    static let talkDisplay = "⌃⌥⌘Space"
+    static let talkModifiers = UInt32(cmdKey)
+    static let talkDisplay = "⌘Space"
 
     let keyCode: UInt32
     let modifiers: UInt32

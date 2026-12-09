@@ -24,6 +24,9 @@ final class IslandModel {
     // MARK: Timer
     let timer: TimerModel
 
+    // MARK: Assistant
+    let assistant: AssistantModel
+
     // MARK: Island
     private(set) var state = IslandState() {
         didSet { if state.mode != oldValue.mode { traceModeChange(from: oldValue.mode) } }
@@ -33,6 +36,8 @@ final class IslandModel {
     /// slide in from the trailing edge going forward and from the leading edge going back.
     private(set) var pageForward = true
     var mode: IslandMode { state.mode }
+    /// The page whose size the island takes: the compact pill's page when compact.
+    var sizingPage: IslandPage { mode == .compact ? (state.compactPage ?? page) : page }
     var metrics: IslandMetrics
 
     // MARK: Settings (mirrored from UserDefaults by SettingsStore)
@@ -58,9 +63,21 @@ final class IslandModel {
     /// Held so the finished-session beep isn't deallocated mid-play.
     @ObservationIgnored private var claudeFinishedPlayer: NSSound?
 
-    init(metrics: IslandMetrics, timer: TimerModel? = nil) {
+    init(metrics: IslandMetrics, timer: TimerModel? = nil, assistant: AssistantModel? = nil) {
         self.metrics = metrics
         self.timer = timer ?? TimerModel()
+        self.assistant = assistant ?? AssistantModel()
+        state.assistantActive = self.assistant.isActive
+        self.assistant.onActiveChange = { [weak self] active in
+            guard let self, self.state.assistantActive != active else { return }
+            withAnimation(IslandAnimation.morph) { self.state.assistantActive = active }
+        }
+        // A finished answer or a permission notice stays readable for a moment even if
+        // the cursor isn't on the island (it was opened by the talk hotkey).
+        self.assistant.onSettled = { [weak self] in
+            guard let self, self.state.page == .assistant else { return }
+            self.holdOpen(for: Self.assistantLinger)
+        }
         state.timerActive = self.timer.isActive
         self.timer.onActiveChange = { [weak self] active in
             guard let self, self.state.timerActive != active else { return }
@@ -162,9 +179,13 @@ final class IslandModel {
     /// - Parameter forward: the direction of travel; nil compares page order.
     func setPage(_ page: IslandPage, forward: Bool? = nil) {
         guard state.page != page else { return }
+        let leavingAssistant = state.page == .assistant
         let all = IslandPage.allCases
         pageForward = forward ?? (all.firstIndex(of: page)! > all.firstIndex(of: state.page)!)
         withAnimation(IslandAnimation.morph) { state.page = page }
+        // Leaving the assistant abandons its turn: nobody is looking at the answer.
+        // (After the switch, so the assistant settling doesn't hold the island open.)
+        if leavingAssistant { assistant.cancel() }
     }
 
     func nextPage() { setPage(state.page.next, forward: true) }
@@ -187,6 +208,32 @@ final class IslandModel {
         }
     }
     func previousPage() { setPage(state.page.previous, forward: false) }
+
+    /// How long the island stays open after an assistant turn ends or a notice appears.
+    static let assistantLinger: TimeInterval = 5
+
+    /// Talk hotkey: switch to the assistant and open the island without a hover. It
+    /// stays open while the assistant is busy (see `keepsOpen`), then lingers briefly.
+    func showAssistant() {
+        setPage(.assistant)
+        peek(for: 1.6)
+    }
+
+    /// Keep an already-open island open for `seconds` even if the cursor isn't over it.
+    func holdOpen(for seconds: TimeInterval) {
+        guard state.hovering else { return }
+        peekTask?.cancel()
+        state.peeking = true
+        peekTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            self.state.peeking = false
+        }
+    }
+
+    /// The expanded island must not collapse when the cursor leaves: the assistant is
+    /// listening or answering, or its text field has the keyboard.
+    var keepsOpen: Bool { state.page == .assistant && assistant.holdsIslandOpen }
 
     private func showToast(_ set: (inout IslandState) -> Void,
                            isCurrent: @escaping (IslandState) -> Bool,
@@ -228,7 +275,7 @@ final class IslandModel {
     /// For offline snapshot rendering only (no Spotify involved).
     func setPreview(artwork: NSImage?, accent: Color, hovering: Bool = false, toast: DeviceEvent? = nil,
                     page: IslandPage = .music, claude: ClaudeSnapshot? = nil, claudeToast: ClaudeSession? = nil,
-                    timerActive: Bool = false, timerAlert: TimerAlert? = nil) {
+                    timerActive: Bool = false, timerAlert: TimerAlert? = nil, assistantActive: Bool = false) {
         self.artwork = artwork
         self.accent = accent
         state.hovering = hovering
@@ -237,6 +284,7 @@ final class IslandModel {
         state.claudeToast = claudeToast
         state.timerActive = timerActive
         state.timerAlert = timerAlert
+        state.assistantActive = assistantActive
         if let claude {
             self.claude = claude
             state.claudeActive = claude.isActive

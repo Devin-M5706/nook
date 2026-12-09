@@ -37,6 +37,7 @@ final class StatusItemController: NSObject {
     }
 
     @objc func openSettings() {
+        settings.onSettingsOpened?()
         if settingsWindow == nil {
             let host = NSHostingController(rootView: SettingsView(settings: settings))
             let window = NSWindow(contentViewController: host)

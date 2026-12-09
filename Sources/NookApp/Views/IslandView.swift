@@ -21,7 +21,7 @@ struct IslandView: View {
     var body: some View {
         let m = model.metrics
         let mode = model.mode
-        let size = m.size(for: mode)
+        let size = m.size(for: mode, page: model.sizingPage)
         let shape = IslandShape(width: size.width, height: size.height,
                                 bottomRadius: m.bottomRadius(for: mode), flare: m.flare(for: mode))
 
@@ -56,6 +56,7 @@ struct IslandView: View {
                 case .music: CompactView(model: model, namespace: namespace)
                 case .claude: ClaudeCompactView(model: model)
                 case .timer: TimerCompactView(model: model)
+                case .assistant: AssistantCompactView(model: model)
                 }
             }
             .transition(transition)

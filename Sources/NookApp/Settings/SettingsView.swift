@@ -65,6 +65,7 @@ struct SettingsView: View {
                     Text("1 minute").tag(60)
                 }
             }
+            AssistantSettingsSection(settings: settings)
             Section("Switching pages") {
                 #if !APP_STORE
                 Toggle("Double-tap the MacBook to switch", isOn: $settings.tapToSwitch)
@@ -90,7 +91,7 @@ struct SettingsView: View {
                 }
                 #endif
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
-                Text("Three pages: Music, Claude and Timer. Each switch moves to the next one. You can also swipe sideways with two fingers on the open island, or click the dots.")
+                Text("Four pages: Music, Claude, Timer and Assistant. Each switch moves to the next one. You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notch") {
