@@ -201,7 +201,7 @@ import Testing
         let unconfigured = GoogleSignIn(config: GoogleOAuthConfig(clientID: ""), store: InMemorySecretStore(),
                                         session: StubURLProtocol.session())
         await #expect(throws: AssistantError.signInNotConfigured) { try await unconfigured.accessToken() }
-        await #expect(throws: AssistantError.signInNotConfigured) { try await unconfigured.signIn(open: { _ in }) }
+        await #expect(throws: AssistantError.signInNotConfigured) { try await unconfigured.signIn(open: { _ in /* never reached: no client ID */ }) }
         await #expect(throws: AssistantError.notConnected(.gemini)) { try await signIn(InMemorySecretStore()).accessToken() }
         #expect(StubURLProtocol.requests.isEmpty)
     }
@@ -295,7 +295,7 @@ import Testing
         StubURLProtocol.install { _ in .body(200, Data()) }
         let auth = signIn(InMemorySecretStore())
         await #expect(throws: AssistantError.network("Sign-in timed out")) {
-            try await auth.signIn(open: { _ in }, timeout: 0.2)
+            try await auth.signIn(open: { _ in /* no browser: let it time out */ }, timeout: 0.2)
         }
         #expect(StubURLProtocol.requests.isEmpty)
     }

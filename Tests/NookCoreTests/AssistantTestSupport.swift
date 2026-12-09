@@ -60,7 +60,7 @@ final class StubURLProtocol: URLProtocol {
         return URLSession(configuration: config)
     }
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canInit(with _: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
@@ -90,7 +90,9 @@ final class StubURLProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        // Nothing to cancel: startLoading answers synchronously.
+    }
 }
 
 func fixture(_ name: String, _ ext: String) throws -> Data {

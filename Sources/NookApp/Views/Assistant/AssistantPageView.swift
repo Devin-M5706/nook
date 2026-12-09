@@ -407,6 +407,12 @@ private struct MicButton: View {
     @State private var hovering = false
     @State private var pulse = false
 
+    /// Ring fades out as it grows while listening; a steady faint ring when still.
+    static func ringOpacity(animate: Bool, pulse: Bool) -> Double {
+        guard animate else { return 0.5 }
+        return pulse ? 0 : 0.9
+    }
+
     var body: some View {
         let animate = listening && !snapshotMode && !reduceMotion
         Button(action: action) {
@@ -415,7 +421,7 @@ private struct MicButton: View {
                     Circle()
                         .stroke(accent.opacity(0.6), lineWidth: 1.5)
                         .scaleEffect(animate && pulse ? 1.45 : 1.1)
-                        .opacity(animate ? (pulse ? 0 : 0.9) : 0.5)
+                        .opacity(Self.ringOpacity(animate: animate, pulse: pulse))
                 }
                 Circle()
                     .fill(listening ? accent : .white.opacity(hovering ? 0.18 : 0.11))

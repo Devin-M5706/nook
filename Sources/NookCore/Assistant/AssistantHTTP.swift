@@ -31,7 +31,9 @@ enum AssistantHTTP {
                 data.append(b)
                 if data.count >= maxErrorBody { break }
             }
-        } catch {}
+        } catch {
+            // The body is only for a nicer message; report the status with what arrived.
+        }
         return .http(status: status, message: errorMessage(from: data))
     }
 
@@ -62,9 +64,7 @@ enum AssistantHTTP {
         var parser = SSEParser()
         do {
             for try await b in bytes {
-                if let event = parser.feed(byte: b) {
-                    if try !handle(event) { return }
-                }
+                if let event = parser.feed(byte: b), try !handle(event) { return }
                 if parser.isDone { return }
             }
         } catch {

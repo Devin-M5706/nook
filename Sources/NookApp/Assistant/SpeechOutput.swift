@@ -98,13 +98,13 @@ final class SpeechOutput: NSObject {
 }
 
 extension SpeechOutput: AVSpeechSynthesizerDelegate {
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
+    nonisolated func speechSynthesizer(_: AVSpeechSynthesizer,
                                        didFinish utterance: AVSpeechUtterance) {
         guard let tag = (utterance as? TaggedUtterance)?.tag else { return }
         Task { @MainActor [weak self] in self?.utteranceEnded(tag) }
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
+    nonisolated func speechSynthesizer(_: AVSpeechSynthesizer,
                                        didCancel utterance: AVSpeechUtterance) {
         guard let tag = (utterance as? TaggedUtterance)?.tag else { return }
         Task { @MainActor [weak self] in self?.utteranceEnded(tag) }

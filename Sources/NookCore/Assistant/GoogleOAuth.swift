@@ -155,7 +155,9 @@ public enum GoogleOAuth {
         else { return .notCallback }
         let items = c.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
-        let code = value("code"), error = value("error"), state = value("state")
+        let code = value("code")
+        let error = value("error")
+        let state = value("state")
         guard code != nil || error != nil else { return .notCallback }
         guard let state, !expectedState.isEmpty, constantTimeEqual(state, expectedState) else { return .stateMismatch }
         if let error { return .error(error) }
@@ -164,7 +166,8 @@ public enum GoogleOAuth {
     }
 
     static func constantTimeEqual(_ a: String, _ b: String) -> Bool {
-        let x = Array(a.utf8), y = Array(b.utf8)
+        let x = Array(a.utf8)
+        let y = Array(b.utf8)
         guard x.count == y.count else { return false }
         var diff: UInt8 = 0
         for i in 0..<x.count { diff |= x[i] ^ y[i] }

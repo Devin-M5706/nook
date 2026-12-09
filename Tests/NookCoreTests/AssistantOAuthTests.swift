@@ -17,7 +17,9 @@ import Testing
             #expect((43...128).contains(v.count))
             #expect(v.allSatisfy(allowed.contains))
         }
-        #expect(GoogleOAuth.makeCodeVerifier() != GoogleOAuth.makeCodeVerifier())
+        let first = GoogleOAuth.makeCodeVerifier()
+        let second = GoogleOAuth.makeCodeVerifier()
+        #expect(first != second)
     }
 
     @Test func stateIsBase64URLWithoutPadding() {

@@ -53,7 +53,7 @@ struct PulsingDot: View {
                 Circle()
                     .fill(tint.opacity(0.45))
                     .scaleEffect(animate && pulse ? 2.3 : 1.4)
-                    .opacity(animate ? (pulse ? 0 : 0.8) : 0.5)
+                    .opacity(Self.haloOpacity(animate: animate, pulse: pulse))
             }
             .shadow(color: tint.opacity(0.7), radius: 4)
             .onAppear { if animate { start() } }
@@ -63,5 +63,11 @@ struct PulsingDot: View {
     private func start() {
         pulse = false
         withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { pulse = true }
+    }
+
+    /// Halo fades out as it grows while animating; a steady faint halo when still.
+    static func haloOpacity(animate: Bool, pulse: Bool) -> Double {
+        guard animate else { return 0.5 }
+        return pulse ? 0 : 0.8
     }
 }

@@ -87,9 +87,7 @@ public struct SSEParser: Sendable {
     /// exist, so it is kept.)
     public mutating func finish() -> SSEEvent? {
         guard !isDone else { return nil }
-        if !lineBuffer.isEmpty {
-            if let e = endLine() { return e }
-        }
+        if !lineBuffer.isEmpty, let e = endLine() { return e }
         return dispatch()
     }
 

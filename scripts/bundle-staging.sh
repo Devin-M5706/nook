@@ -31,17 +31,17 @@ $PB -c "Add :NookStaging bool true" "$PLIST"
 # NOOK_STAGING_DOCK=1: show a Dock icon (and drop LSUIElement) so computer-use tools,
 # which only list regular apps, can find and drive it. Focus behaviour then differs
 # slightly from the real menu-bar-only app, so check typing focus by hand too.
-if [ "${NOOK_STAGING_DOCK:-0}" = 1 ]; then
+if [[ "${NOOK_STAGING_DOCK:-0}" == 1 ]]; then
   $PB -c "Add :NookStagingDockIcon bool true" "$PLIST"
   $PB -c "Set :LSUIElement false" "$PLIST"
 fi
 VERSION="$($PB -c "Print :CFBundleShortVersionString" "$PLIST")"
 $PB -c "Set :CFBundleShortVersionString ${VERSION}-staging" "$PLIST"
 
-if [ -f Support/staging.plist ]; then
+if [[ -f Support/staging.plist ]]; then
   for key in NookGoogleClientID NookGoogleClientSecret NookGoogleQuotaProject; do
     value="$($PB -c "Print :$key" Support/staging.plist 2>/dev/null || true)"
-    [ -n "$value" ] && $PB -c "Set :$key $value" "$PLIST"
+    [[ -n "$value" ]] && $PB -c "Set :$key $value" "$PLIST"
   done
 fi
 
