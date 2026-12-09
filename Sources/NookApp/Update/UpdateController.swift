@@ -19,6 +19,14 @@ final class UpdateController {
     }
 
     private(set) var status: Status = .idle
+    /// The release on offer, kept through installing and a failed install (when `status`
+    /// has moved on) so the island's pill can show progress and retry. Cleared once a
+    /// check finds Nook up to date.
+    private(set) var offer: ReleaseInfo?
+    /// The last install of `offer` failed.
+    private(set) var installDidFail = false
+    /// The version whose island pill was dismissed (×) this session. Not persisted.
+    var dismissedVersion: SemVer?
     let current: SemVer?
     /// Check at launch and every `UpdatePolicy.checkInterval` (mirrors Settings).
     var autoCheck = true { didSet { scheduleAutoCheck() } }
@@ -63,6 +71,28 @@ final class UpdateController {
         Task { await check(manual: true) }
     }
 
+    /// Check if one is due (the Mac woke, Settings opened). Same rules as the automatic
+    /// schedule, which it restarts: off when `autoCheck` is off, in DEBUG without a feed
+    /// override and in staging builds.
+    func checkIfDue() {
+        scheduleAutoCheck()
+    }
+
+    /// What the expanded island's update pill shows; nil hides it.
+    var pill: UpdatePill? {
+        UpdatePill.resolve(offered: offer?.version, installing: status == .installing,
+                           installFailed: installDidFail, dismissed: dismissedVersion)
+    }
+
+    /// The island pill's click: install the offer, or retry it after a failed install.
+    /// Both go through `installUpdate()`, the menu's path.
+    func installOffer() {
+        if installDidFail, let offer, status != .installing {
+            status = .available(offer)
+        }
+        installUpdate()
+    }
+
     /// Runs a check (or joins the one in flight) and returns its result. Manual checks
     /// report failures; automatic ones fail silently.
     @discardableResult
@@ -83,6 +113,7 @@ final class UpdateController {
     /// Download, verify, swap the app and relaunch. Only when `status` is `.available`.
     func installUpdate() {
         guard case .available(let release) = status, let zipURL = release.zipURL else { return }
+        installDidFail = false
         status = .installing
         log.notice("installing update", ["version": .string(release.version.description)])
         let target = UpdateInstaller.Target(bundleID: Bundle.main.bundleIdentifier,
@@ -118,6 +149,7 @@ final class UpdateController {
             log.error("update check failed", ["manual": .bool(manual)])
             status = manual ? .failed(message) : silentFallback(previous)
         }
+        recordOffer()
         if case .available(let release) = status { notifyOnce(release) }
         return status
     }
@@ -146,6 +178,20 @@ final class UpdateController {
         return .available(offer)
     }
 
+    /// Keep `offer` in step with the latest answer; a failed check leaves it alone.
+    private func recordOffer() {
+        switch status {
+        case .available(let release):
+            if offer != release { installDidFail = false }
+            offer = release
+        case .upToDate:
+            offer = nil
+            installDidFail = false
+        default:
+            break   // checking failed: what was offered still is
+        }
+    }
+
     private func silentFallback(_ previous: Status) -> Status {
         if case .available = previous { return previous }
         return .idle
@@ -171,14 +217,14 @@ final class UpdateController {
         guard started, autoCheck, Self.autoChecksAllowed else { return }
         autoTask = Task { [weak self] in
             while !Task.isCancelled {
-                guard let delay = await self?.checkIfDue() else { return }
+                guard let delay = await self?.runIfDue() else { return }
                 try? await Task.sleep(for: .seconds(delay))
             }
         }
     }
 
-    /// Checks if a day has passed since the last check; returns seconds until the next.
-    private func checkIfDue() async -> TimeInterval {
+    /// Checks if an interval has passed since the last check; returns seconds until the next.
+    private func runIfDue() async -> TimeInterval {
         let last = defaults.object(forKey: Key.lastCheck) as? Date
         let now = Date()
         guard Self.feedOverridden || UpdatePolicy.isCheckDue(lastCheck: last, now: now) else {
@@ -194,6 +240,7 @@ final class UpdateController {
     private func installFailed(_ error: Error, release: ReleaseInfo) {
         let message = Self.describe(error)
         log.error("update install failed")
+        installDidFail = true
         status = .failed(message)
         #if DEBUG
         if selfTesting {
@@ -244,6 +291,12 @@ final class UpdateController {
         #else
         return true
         #endif
+    }
+
+    /// Snapshots only: pretend `release` was found (and optionally is installing).
+    func setPreview(offer release: ReleaseInfo, installing: Bool = false) {
+        offer = release
+        status = installing ? .installing : .available(release)
     }
 
     #if DEBUG

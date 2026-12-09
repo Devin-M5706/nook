@@ -59,10 +59,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.show()
         panel.hoverDelay = settings.hoverDelay
         statusItem = StatusItemController(settings: settings)
+        // The status item can be hidden behind the notch; right-click the island instead.
+        panel.contextMenu = { [weak self] in self?.statusItem.makeMenu() }
         settings.assistant = assistant
         assistant.onProviderChange = { [weak self] p in self?.settings.assistantProvider = p.rawValue }
         assistant.onOpenSettings = { [weak self] in self?.statusItem.openSettings() }
-        settings.onSettingsOpened = { [weak self] in self?.applyTalkShortcut() }
+        settings.onSettingsOpened = { [weak self] in
+            guard let self else { return }
+            self.applyTalkShortcut()
+            #if !APP_STORE
+            self.updater?.checkIfDue()
+            #endif
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applyTalkShortcut() }
@@ -76,7 +84,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settings.updater = updater
         statusItem.updater = updater
+        model.updater = updater
         updater.start()
+        // A laptop that sleeps between uses can go days without the schedule firing; check
+        // on wake, after a moment for Wi-Fi to rejoin (a failed automatic check is silent
+        // and waits a whole interval).
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(20))
+                self?.updater?.checkIfDue()
+            }
+        }
         #endif
 
         model.attach(player: spotify)

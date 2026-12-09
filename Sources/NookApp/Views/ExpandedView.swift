@@ -16,6 +16,8 @@ struct ExpandedView: View {
             Color.clear.frame(height: m.notch.height)
             PageDots(model: model)
                 .frame(height: 10)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) { updatePill }
             PageSwitcher(key: model.page, forward: model.pageForward) { page in
                 switch page {
                 case .music: MusicPageView(model: model, namespace: namespace)
@@ -28,6 +30,18 @@ struct ExpandedView: View {
             .frame(maxHeight: .infinity)
         }
         .frame(width: size.width, height: size.height)
+    }
+
+    /// An overlay, so the header row and every page keep their height. Nudged up into the
+    /// notch band's ear, which the hardware notch doesn't cover at the edges.
+    @ViewBuilder private var updatePill: some View {
+        #if !APP_STORE
+        if let updater = model.updater {
+            UpdatePillView(updater: updater)
+                .padding(.trailing, 16)
+                .offset(y: -6)
+        }
+        #endif
     }
 }
 

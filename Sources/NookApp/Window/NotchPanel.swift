@@ -40,6 +40,9 @@ final class NotchPanel {
     /// The panel's window, for callers that need it (e.g. snapshots).
     var window: NSPanel { panel }
 
+    /// Builds the island's right-click (or control-click) menu; nil shows none.
+    var contextMenu: (() -> NSMenu?)?
+
     init(model: IslandModel) {
         self.model = model
         self.screen = Self.preferredScreen()
@@ -51,6 +54,7 @@ final class NotchPanel {
         hosting.frame = CGRect(origin: .zero, size: size)
         hosting.autoresizingMask = [.width, .height]
         panel.contentView = hosting
+        hosting.onContextClick = { [weak self] event in self?.showContextMenu(for: event) }
 
         tracker = HoverTracker(
             model: model,
@@ -132,6 +136,20 @@ final class NotchPanel {
         }
         fullscreenRecheck = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    // MARK: Context menu
+
+    /// The panel only takes the mouse while the cursor is over the island (HoverTracker),
+    /// so a right-click there reaches the hosting view, which hands it here. The menu runs
+    /// modally; `contextMenuOpen` keeps the island from collapsing while the cursor is on it.
+    private func showContextMenu(for event: NSEvent) {
+        guard let menu = contextMenu?() else { return }
+        model.contextMenuOpen = true
+        tracker.update()
+        NSMenu.popUpContextMenu(menu, with: event, for: hosting)
+        model.contextMenuOpen = false
+        tracker.update()
     }
 
     // MARK: Keyboard
@@ -239,7 +257,22 @@ final class IslandPanel: NSPanel {
     }
 }
 
-/// Lets the first click on an inactive app's panel act on the control under it.
+/// Lets the first click on an inactive app's panel act on the control under it, and
+/// routes right-clicks and control-clicks to Nook's menu.
 final class FirstMouseHostingView: NSHostingView<IslandView> {
+    var onContextClick: ((NSEvent) -> Void)?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard let onContextClick else { return super.rightMouseDown(with: event) }
+        onContextClick(event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard event.modifierFlags.contains(.control), let onContextClick else {
+            return super.mouseDown(with: event)
+        }
+        onContextClick(event)
+    }
 }

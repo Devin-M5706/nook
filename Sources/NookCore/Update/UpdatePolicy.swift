@@ -9,8 +9,10 @@ public enum UpdatePolicy {
         return latest
     }
 
-    /// How often the app checks by itself.
-    public static let checkInterval: TimeInterval = 24 * 60 * 60
+    /// How often the app checks by itself. It also checks (if due) when the Mac wakes
+    /// and when Settings opens. A day was too long: a one-time toast and a menu bar icon
+    /// the notch can hide meant people went a whole release cycle without seeing one.
+    public static let checkInterval: TimeInterval = 6 * 60 * 60
 
     /// Whether an automatic check is due, given the last one (nil: never checked).
     /// A last-check time in the future (clock changed) counts as due.

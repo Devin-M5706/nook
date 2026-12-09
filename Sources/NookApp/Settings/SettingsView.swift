@@ -115,6 +115,8 @@ struct SettingsView: View {
                 if let err = settings.launchAtLoginError {
                     Text(err).font(.caption).foregroundStyle(.secondary)
                 }
+                Text("Nook's menu bar icon can hide behind the notch when the menu bar is full. Right-click the notch for Nook's menu.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             #if !APP_STORE
             UpdateSettingsSection(settings: settings)
