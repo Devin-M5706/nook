@@ -10,7 +10,7 @@ struct ExpandedView: View {
 
     var body: some View {
         let m = model.metrics
-        let size = m.size(for: .expanded)
+        let size = m.size(for: .expanded, layout: model.state.layout)
         VStack(spacing: 0) {
             // The band the hardware notch covers. Nothing important goes here.
             Color.clear.frame(height: m.notch.height)

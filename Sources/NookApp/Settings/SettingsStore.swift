@@ -27,6 +27,11 @@ final class SettingsStore {
         static let timerRingSeconds = "timerRingSeconds"
         static let claudeFinishedSound = "claudeFinishedSound"
         static let autoCheckUpdates = "autoCheckUpdates"
+        static let assistantProvider = "assistantProvider"
+        static let assistantTalkHotkeyEnabled = "assistantTalkHotkeyEnabled"
+        static let assistantSpeakAnswers = "assistantSpeakAnswers"
+        static let assistantGeminiModel = "assistantGeminiModel"
+        static let assistantGrokModel = "assistantGrokModel"
     }
 
     /// Minutes a paused track keeps its pill. 0 = hide immediately, -1 = never hide.
@@ -67,6 +72,24 @@ final class SettingsStore {
     var claudeFinishedSound: String { didSet { save(claudeFinishedSound, Key.claudeFinishedSound) } }
     /// Check GitHub for a newer Nook at launch and once a day (not in the App Store build).
     var autoCheckUpdates: Bool { didSet { save(autoCheckUpdates, Key.autoCheckUpdates) } }
+    /// Which assistant answers (`AssistantProvider` raw value). Secrets never live here:
+    /// they're in the keychain.
+    var assistantProvider: String { didSet { save(assistantProvider, Key.assistantProvider) } }
+    /// Hold Control-Option-Command-Space to talk to the assistant.
+    var assistantTalkHotkeyEnabled: Bool {
+        didSet { save(assistantTalkHotkeyEnabled, Key.assistantTalkHotkeyEnabled) }
+    }
+    /// Read answers aloud.
+    var assistantSpeakAnswers: Bool { didSet { save(assistantSpeakAnswers, Key.assistantSpeakAnswers) } }
+    /// Model ids; "" = the client's default.
+    var assistantGeminiModel: String { didSet { save(assistantGeminiModel, Key.assistantGeminiModel) } }
+    var assistantGrokModel: String { didSet { save(assistantGrokModel, Key.assistantGrokModel) } }
+    /// Set by AppDelegate; Settings shows its accounts (sign-in, API key).
+    @ObservationIgnored var assistant: AssistantModel?
+    /// Set by AppDelegate when the talk shortcut can't work (Spotlight owns ⌘Space).
+    var assistantHotkeyProblem: String?
+    /// Settings window opened (AppDelegate re-checks the talk shortcut).
+    @ObservationIgnored var onSettingsOpened: (() -> Void)?
     #if !APP_STORE
     /// Set by AppDelegate; Settings shows its status and buttons.
     @ObservationIgnored var updater: UpdateController?
@@ -109,6 +132,11 @@ final class SettingsStore {
             Key.timerRingSeconds: 10,
             Key.claudeFinishedSound: "Tink",
             Key.autoCheckUpdates: true,
+            Key.assistantProvider: AssistantProvider.gemini.rawValue,
+            Key.assistantTalkHotkeyEnabled: true,
+            Key.assistantSpeakAnswers: true,
+            Key.assistantGeminiModel: "",
+            Key.assistantGrokModel: "",
         ])
         hidePausedMinutes = defaults.integer(forKey: Key.hidePausedMinutes)
         showDeviceToasts = defaults.bool(forKey: Key.showDeviceToasts)
@@ -128,6 +156,16 @@ final class SettingsStore {
         timerRingSeconds = defaults.integer(forKey: Key.timerRingSeconds)
         claudeFinishedSound = defaults.string(forKey: Key.claudeFinishedSound) ?? "Tink"
         autoCheckUpdates = defaults.bool(forKey: Key.autoCheckUpdates)
+        assistantProvider = defaults.string(forKey: Key.assistantProvider) ?? AssistantProvider.gemini.rawValue
+        assistantTalkHotkeyEnabled = defaults.bool(forKey: Key.assistantTalkHotkeyEnabled)
+        assistantSpeakAnswers = defaults.bool(forKey: Key.assistantSpeakAnswers)
+        assistantGeminiModel = defaults.string(forKey: Key.assistantGeminiModel) ?? ""
+        assistantGrokModel = defaults.string(forKey: Key.assistantGrokModel) ?? ""
+    }
+
+    /// The saved provider, falling back to Gemini for an unknown value.
+    var assistantProviderValue: AssistantProvider {
+        AssistantProvider(rawValue: assistantProvider) ?? .gemini
     }
 
     var hidePausedAfter: TimeInterval? {

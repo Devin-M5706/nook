@@ -8,16 +8,24 @@ private let log = Logger(subsystem: "io.github.devin-m5706.nook", category: "hot
 /// `NSEvent` key monitor, this needs no Accessibility or Input Monitoring permission,
 /// and the keystroke is consumed (it doesn't also type into the frontmost app).
 ///
-/// Create and use on the main thread. The handler runs on the main thread.
+/// Create and use on the main thread. Handlers run on the main thread. Every instance gets
+/// its own hot key ID, so several combinations can be registered at once.
 final class HotKey {
-    /// ⌃⌥Space.
+    /// ⌃⌥Space: switch page.
     static let defaultKeyCode = UInt32(kVK_Space)
     static let defaultModifiers = UInt32(controlKey | optionKey)
     static let defaultDisplay = "⌃⌥Space"
 
+    /// ⌘Space: hold to talk to the assistant. Spotlight owns it by default; see
+    /// `SpotlightShortcut`.
+    static let talkKeyCode = UInt32(kVK_Space)
+    static let talkModifiers = UInt32(cmdKey)
+    static let talkDisplay = "⌘Space"
+
     let keyCode: UInt32
     let modifiers: UInt32
-    private let handler: () -> Void
+    private let onPress: () -> Void
+    private let onRelease: (() -> Void)?
     private var ref: EventHotKeyRef?
     private let id: UInt32
 
@@ -27,11 +35,27 @@ final class HotKey {
     /// - Parameters:
     ///   - keyCode: a virtual key code (`kVK_*`).
     ///   - modifiers: Carbon modifier mask (`controlKey | optionKey | cmdKey | shiftKey`).
-    init?(keyCode: UInt32 = HotKey.defaultKeyCode, modifiers: UInt32 = HotKey.defaultModifiers,
-          handler: @escaping () -> Void) {
+    convenience init?(keyCode: UInt32 = HotKey.defaultKeyCode, modifiers: UInt32 = HotKey.defaultModifiers,
+                      handler: @escaping () -> Void) {
+        self.init(keyCode: keyCode, modifiers: modifiers, press: handler, release: nil)
+    }
+
+    /// Registers a hotkey that reports both halves of a keystroke, for push-to-talk:
+    /// `onPress` when the combination goes down, `onRelease` when it comes up. Returns nil
+    /// if the system refuses the combination.
+    ///
+    /// The release arrives when the main key comes up; letting go of a modifier first may
+    /// not send it, so callers holding state open should also cap how long it stays open.
+    convenience init?(keyCode: UInt32, modifiers: UInt32,
+                      onPress: @escaping () -> Void, onRelease: @escaping () -> Void) {
+        self.init(keyCode: keyCode, modifiers: modifiers, press: onPress, release: onRelease)
+    }
+
+    private init?(keyCode: UInt32, modifiers: UInt32, press: @escaping () -> Void, release: (() -> Void)?) {
         self.keyCode = keyCode
         self.modifiers = modifiers
-        self.handler = handler
+        self.onPress = press
+        self.onRelease = release
         Self.nextID += 1
         self.id = Self.nextID
 
@@ -68,7 +92,10 @@ final class HotKey {
 
     private static func installHandlerIfNeeded() -> Bool {
         guard !handlerInstalled else { return true }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var specs = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
+        ]
         let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             guard let event else { return OSStatus(eventNotHandledErr) }
             var hotKeyID = EventHotKeyID()
@@ -79,9 +106,13 @@ final class HotKey {
                   let hotKey = HotKey.registry[hotKeyID.id]?.value else {
                 return OSStatus(eventNotHandledErr)
             }
-            hotKey.handler()
+            switch GetEventKind(event) {
+            case UInt32(kEventHotKeyPressed): hotKey.onPress()
+            case UInt32(kEventHotKeyReleased): hotKey.onRelease?()   // press-only keys ignore it
+            default: return OSStatus(eventNotHandledErr)
+            }
             return noErr
-        }, 1, &spec, nil, nil)
+        }, specs.count, &specs, nil, nil)
         guard status == noErr else {
             log.error("InstallEventHandler failed: \(status)")
             return false

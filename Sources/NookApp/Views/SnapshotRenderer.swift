@@ -34,6 +34,16 @@ enum SnapshotRenderer {
         let empty = PlayerSnapshot(isRunning: true, state: .stopped, track: nil, position: 0,
                                    capturedAt: Date(), volume: 50, shuffling: false, repeating: false)
 
+        /// The assistant in a preview state: no network, no speech, in-memory secrets. On the
+        /// Claude page it shows in the section for its provider, as it does live.
+        func assistant(_ model: IslandModel, _ configure: (AssistantModel) -> Void) -> IslandModel {
+            configure(model.assistant)
+            model.setPreview(artwork: model.artwork, accent: model.accent, hovering: model.state.hovering,
+                             page: model.page, assistantActive: model.assistant.isActive,
+                             claudeSection: ClaudePageSection(provider: model.assistant.provider))
+            return model
+        }
+
         func updateToast(_ model: IslandModel) -> IslandModel {
             model.handle(updateAvailable: "0.4.57")
             return model
@@ -92,6 +102,45 @@ enum SnapshotRenderer {
             ("28-toast-timer-done", make(playing, page: .timer, timer: pomodoroAlert)),
             ("29-expanded-music-tabs-timer-active", make(playing, hovering: true, timer: pomodoroMidFocus)),
             ("30-toast-update", updateToast(make(playing))),
+            ("31-expanded-claude-gemini-idle",
+             assistant(make(playing, hovering: true, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .gemini)
+            }),
+            ("32-expanded-claude-gemini-listening",
+             assistant(make(playing, hovering: true, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .gemini, listening: "What's a good name for a cat that")
+            }),
+            ("33-expanded-claude-grok-answering",
+             assistant(make(playing, hovering: true, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .grok,
+                              history: [("How far is the Moon?",
+                                         "About 384,400 kilometres on average, a little over a light-second away.")],
+                              asking: "And how long would it take to drive there?",
+                              answer: "At a steady 100 kilometres an hour, around 160 days of nonstop driving. "
+                                + "That's roughly five and a half months, without a single stop for fuel or sleep, "
+                                + "which is part of why rockets are the usual choice.")
+            }),
+            ("34-expanded-claude-grok-not-connected",
+             assistant(make(playing, hovering: true, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .grok, connected: false)
+            }),
+            ("35-expanded-claude-gemini-error",
+             assistant(make(playing, hovering: true, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .gemini,
+                              history: [("Set a reminder for nine", "I can't set reminders, but the Timer page can count down for you.")],
+                              error: .notConnected(.gemini))
+            }),
+            ("36-compact-claude-assistant-listening", assistant(make(playing, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .gemini, listening: "What's the")
+            }),
+            ("37-expanded-music-tabs-assistant-active", assistant(make(playing, hovering: true)) {
+                $0.setPreview(provider: .gemini, asking: "Is it going to rain?")
+            }),
+            ("38-expanded-claude-grok-spotlight-conflict",
+             assistant(make(playing, hovering: true, page: .claude, claude: claudeBusy)) {
+                $0.setPreview(provider: .grok)
+                $0.talkShortcutProblem = TalkShortcut.spotlightMessage
+            }),
         ]
 
         _ = write(SparkFrames(), to: outputDir.appendingPathComponent("20-spark-frames.png"))
@@ -311,8 +360,10 @@ private struct SnapshotCanvas: View {
     var body: some View {
         let notch = model.metrics.notch
         ZStack(alignment: .top) {
+            // A fixed height, so the backdrop doesn't change when the panel grows.
             LinearGradient(colors: [Color(white: 0.24), Color(white: 0.16)],
                            startPoint: .top, endPoint: .bottom)
+                .frame(height: 300)
             // Menu bar strip.
             Rectangle().fill(Color(white: 0.30)).frame(height: notch.height)
             // The hardware notch the island grows out of.
@@ -322,7 +373,7 @@ private struct SnapshotCanvas: View {
             IslandView(model: model)
         }
         .frame(width: IslandMetrics.panelSize.width,
-               height: model.metrics.size(for: model.mode).height + 48, alignment: .top)
+               height: model.metrics.size(for: model.mode, layout: model.state.layout).height + 48, alignment: .top)
         .clipped()
         .environment(\.islandSnapshotMode, true)
     }

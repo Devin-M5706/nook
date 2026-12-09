@@ -4,6 +4,12 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings: SettingsStore
 
+    /// 640 pt, or less on a short screen (leaves room for the menu bar and Dock).
+    static var windowHeight: CGFloat {
+        let visible = NSScreen.main?.visibleFrame.height ?? 800
+        return min(640, visible - 80)
+    }
+
     var body: some View {
         Form {
             Section("Music") {
@@ -65,6 +71,7 @@ struct SettingsView: View {
                     Text("1 minute").tag(60)
                 }
             }
+            AssistantSettingsSection(settings: settings)
             Section("Switching pages") {
                 #if !APP_STORE
                 Toggle("Double-tap the MacBook to switch", isOn: $settings.tapToSwitch)
@@ -90,7 +97,7 @@ struct SettingsView: View {
                 }
                 #endif
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
-                Text("Three pages: Music, Claude and Timer. Each switch moves to the next one. You can also swipe sideways with two fingers on the open island, or click the dots.")
+                Text("Three pages: Music, Claude and Timer. The Claude page has Claude, Gemini and Grok sections; pick one at its top right. Each switch moves to the next page. You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notch") {
@@ -119,7 +126,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
+        // A fixed height: the grouped Form scrolls. Growing to fit made the window taller
+        // than a 13" screen once the Timer and Updates sections were added.
+        .frame(width: 440, height: Self.windowHeight)
     }
 }

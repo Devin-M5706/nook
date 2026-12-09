@@ -8,8 +8,14 @@
 	<!-- AirPods / headphone connect and disconnect notifications (IOBluetooth). -->
 	<key>com.apple.security.device.bluetooth</key>
 	<true/>
-	<!-- Album artwork from Spotify's image CDN. -->
+	<!-- Album artwork from Spotify's image CDN; assistant requests to Gemini and Grok. -->
 	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Push-to-talk dictation for the assistant. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!-- Gemini sign-in: the OAuth redirect lands on a loopback listener. -->
+	<key>com.apple.security.network.server</key>
 	<true/>
 	<!-- Reading ~/.claude after the user picks it once, read-only, across relaunches. -->
 	<key>com.apple.security.files.user-selected.read-only</key>

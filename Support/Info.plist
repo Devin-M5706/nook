@@ -26,5 +26,15 @@
 	<string>Nook controls Spotify so you can play, pause, skip and change volume from the notch.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Nook shows when your AirPods or headphones connect, and their battery.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nook listens while you hold the talk shortcut so you can ask Gemini or Grok a question.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Nook turns what you say into text for your question. Recognition runs on this Mac when possible.</string>
+	<key>NookGoogleClientID</key>
+	<string></string>
+	<key>NookGoogleClientSecret</key>
+	<string></string>
+	<key>NookGoogleQuotaProject</key>
+	<string></string>
 </dict>
 </plist>

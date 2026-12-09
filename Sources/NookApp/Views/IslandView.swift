@@ -21,7 +21,7 @@ struct IslandView: View {
     var body: some View {
         let m = model.metrics
         let mode = model.mode
-        let size = m.size(for: mode)
+        let size = m.size(for: mode, layout: model.state.layout)
         let shape = IslandShape(width: size.width, height: size.height,
                                 bottomRadius: m.bottomRadius(for: mode), flare: m.flare(for: mode))
 
@@ -49,13 +49,15 @@ struct IslandView: View {
         case .idle:
             Color.clear
         case .compact:
-            // Keyed by which page it shows: switching slides one out and the other in
-            // across the pill, in the direction of the last page switch.
-            PageSwitcher(key: model.state.compactPage ?? .music, forward: model.pageForward) { page in
-                switch page {
+            // Keyed by which pill it shows: switching slides one out and the other in
+            // across the pill, in the direction of the last page switch. A busy assistant
+            // takes over the Claude page's pill.
+            PageSwitcher(key: CompactPill(model.state), forward: model.pageForward) { pill in
+                switch pill {
                 case .music: CompactView(model: model, namespace: namespace)
                 case .claude: ClaudeCompactView(model: model)
                 case .timer: TimerCompactView(model: model)
+                case .assistant: AssistantCompactView(model: model)
                 }
             }
             .transition(transition)
@@ -86,5 +88,19 @@ struct IslandView: View {
 
     private func toastIdentity(_ e: DeviceEvent) -> String {
         (e.isConnect ? "on-" : "off-") + e.device.address
+    }
+}
+
+/// Which compact pill shows: the compact page's, except that a busy assistant replaces
+/// Claude Code's pill on the Claude page.
+private enum CompactPill: Hashable {
+    case music, claude, timer, assistant
+
+    init(_ state: IslandState) {
+        switch state.compactPage ?? .music {
+        case .music: self = .music
+        case .timer: self = .timer
+        case .claude: self = state.compactShowsAssistant ? .assistant : .claude
+        }
     }
 }

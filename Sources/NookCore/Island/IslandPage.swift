@@ -1,6 +1,8 @@
 import Foundation
 
 /// The island's pages. Switched by tab dots, swipe, hotkey, or tapping the MacBook.
+/// The voice assistant isn't a page of its own: it lives in the Claude page's Gemini and
+/// Grok sections (see `ClaudePageSection`).
 public enum IslandPage: String, CaseIterable, Equatable, Sendable {
     case music, claude, timer
 

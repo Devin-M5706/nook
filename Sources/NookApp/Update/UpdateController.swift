@@ -236,6 +236,9 @@ final class UpdateController {
 
     /// Debug builds don't check by themselves unless pointed at a test feed.
     private static var autoChecksAllowed: Bool {
+        // A staging build (scripts/bundle-staging.sh) must never update itself into the
+        // production app: it exists to test a branch before it reaches main.
+        if Bundle.main.object(forInfoDictionaryKey: "NookStaging") as? Bool == true { return false }
         #if DEBUG
         return feedOverridden
         #else

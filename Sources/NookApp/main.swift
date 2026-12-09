@@ -16,6 +16,9 @@ MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate
-    app.setActivationPolicy(.accessory)
+    // A staging build made with NOOK_STAGING_DOCK=1 shows in the Dock, so UI-testing tools
+    // that only list regular apps can drive it. Every other build is menu-bar only.
+    let dock = Bundle.main.object(forInfoDictionaryKey: "NookStagingDockIcon") as? Bool == true
+    app.setActivationPolicy(dock ? .regular : .accessory)
     app.run()
 }

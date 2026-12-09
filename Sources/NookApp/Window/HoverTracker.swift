@@ -54,6 +54,9 @@ final class HoverTracker {
     private var localMonitor: Any?
     private var scrollMonitor: Any?
     private var swipe = SwipeRecognizer()
+    /// The current two-finger gesture began over the assistant's transcript (or while the
+    /// assistant was busy): it scrolls, it doesn't switch pages.
+    private var swipeSuppressed = false
     private var pollTimer: Timer?
     private var expandWork: DispatchWorkItem?
     private var collapseWork: DispatchWorkItem?
@@ -126,7 +129,7 @@ final class HoverTracker {
 
         if model.state.hovering {
             cancelExpand()
-            if dragging || model.state.peeking
+            if dragging || model.state.peeking || model.keepsOpen
                 || Self.contains(rect.insetBy(dx: -collapseMargin, dy: -collapseMargin), p) {
                 cancelCollapse()
             } else {
@@ -174,6 +177,16 @@ final class HoverTracker {
         guard phase == .ended || (model.state.hovering && Self.contains(currentRect(), NSEvent.mouseLocation)) else {
             return
         }
+        // In the Claude page's assistant sections a two-finger scroll over the conversation
+        // is for reading it, and a page switch mid-answer would abandon the answer.
+        if phase != .ended, model.state.showsAssistant,
+           model.assistant.transcriptHovered || model.assistant.isActive {
+            swipeSuppressed = true
+        }
+        if swipeSuppressed {
+            if phase == .ended { swipeSuppressed = false }
+            return
+        }
         // Finger direction regardless of the natural-scrolling setting.
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
         let dx = Double(event.scrollingDeltaX * sign)
@@ -186,7 +199,7 @@ final class HoverTracker {
     }
 
     private func currentRect() -> CGRect {
-        model.metrics.islandRect(for: model.mode, screenFrame: screenFrame())
+        model.metrics.islandRect(for: model.mode, layout: model.state.layout, screenFrame: screenFrame())
     }
 
     /// Inclusive of the top edge: at the very top of the screen `mouseLocation.y` can
@@ -231,7 +244,8 @@ final class HoverTracker {
                 guard let self else { return }
                 self.collapseWork = nil
                 let keep = self.currentRect().insetBy(dx: -self.collapseMargin, dy: -self.collapseMargin)
-                if !self.dragging, !self.model.state.peeking, !Self.contains(keep, NSEvent.mouseLocation) {
+                if !self.dragging, !self.model.state.peeking, !self.model.keepsOpen,
+                   !Self.contains(keep, NSEvent.mouseLocation) {
                     log.debug("collapse")
                     self.model.setHovering(false)
                 }

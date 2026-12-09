@@ -57,6 +57,12 @@ final class NotchPanel {
             screenFrame: { [weak self] in self?.screen.frame ?? .zero },
             setAcceptsMouse: { [weak self] accepts in self?.panel.ignoresMouseEvents = !accepts }
         )
+        // The assistant's text field needs keystrokes. The panel is non-activating, so
+        // becoming key doesn't activate Nook or take the active app away from the user.
+        model.assistant.onWantsKeyboard = { [weak self] in
+            guard let self, !self.panel.isKeyWindow else { return }
+            self.panel.makeKey()
+        }
     }
 
     /// The screen with a notch if there is one, else the main screen.
@@ -100,11 +106,11 @@ final class NotchPanel {
 
     // MARK: Visibility
 
-    private func applyVisibility() {
+    private func applyVisibility(force: Bool = false) {
         guard isShown else { return }
         let visible = !isFullscreenSuppressed || model.state.musicVisible
         if visible {
-            if !panel.isVisible { panel.orderFrontRegardless() }
+            if force || !panel.isVisible { panel.orderFrontRegardless() }
             tracker.isSuspended = false
         } else {
             tracker.isSuspended = true
@@ -128,11 +134,32 @@ final class NotchPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
     }
 
+    // MARK: Keyboard
+
+    /// Once the assistant (the Claude page's Gemini or Grok section) is no longer open,
+    /// hand the keyboard back: typing must go to the app the user is in, not to a
+    /// collapsed island. A non-activating panel can't resign key on its own (`resignKey`
+    /// is a notification), so it's ordered out and straight back in, which lets the window
+    /// server give key status back.
+    private func releaseKeyIfDone() {
+        guard panel.isKeyWindow, !(model.mode == .expanded && model.state.showsAssistant) else { return }
+        panel.makeFirstResponder(nil)
+        panel.orderOut(nil)
+        if isShown { applyVisibility(force: true) }
+    }
+
     // MARK: Observation
 
     private func installObservers() {
         let center = NotificationCenter.default
         let ws = NSWorkspace.shared.notificationCenter
+
+        for (name, key) in [(NSWindow.didBecomeKeyNotification, true),
+                            (NSWindow.didResignKeyNotification, false)] {
+            observers.append((center, center.addObserver(forName: name, object: panel, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.model.assistant.setPanelKey(key) }
+            }))
+        }
 
         observers.append((center, center.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -168,6 +195,7 @@ final class NotchPanel {
                 MainActor.assumeIsolated {
                     guard let self, self.isShown else { return }
                     self.applyVisibility()
+                    self.releaseKeyIfDone()
                     self.tracker.update()
                     self.observeModel()
                 }

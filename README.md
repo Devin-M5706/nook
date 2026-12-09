@@ -33,15 +33,24 @@ and the new artwork loads), press previous to go back.*
   next, shuffle, repeat, volume, and which output you're on (AirPods battery included).
 - **AirPods and headphones**: an island toast when they connect or disconnect, with
   battery when macOS reports it.
-- **Claude Code tab**: live sessions, the current 5-hour usage window, tokens per hour
-  and per model, and a toast when a session finishes. Read from Claude Code's local files;
-  nothing is sent anywhere.
+- **Claude tab**, with three sections picked at its top right (Claude, Gemini, Grok):
+  - **Claude**: live Claude Code sessions, the current 5-hour usage window, tokens per
+    hour and per model, and a toast when a session finishes. Read from Claude Code's local
+    files; nothing is sent anywhere.
+  - **Gemini** and **Grok**: the voice assistant, answering with that provider (see below).
 - **Timer tab**: a pomodoro with short and long breaks, a countdown with presets, and a
   stopwatch with laps. The time left shows in the pill, it rings when done (sound and
   ring length in Settings), and a running timer keeps going if you quit and reopen Nook.
 
   ![The Timer tab: starting and pausing a pomodoro, running a 10-minute countdown, then the stopwatch](docs/images/nook-timer.gif)
 
+- **Assistant** (the Claude tab's Gemini and Grok sections): ask a question by voice (hold
+  ⌘Space, which opens the Claude tab on the provider you used last, or click the mic) or
+  by typing. The answer streams into the island and is read aloud (turn that off
+  in Settings). Gemini uses Sign in with Google; Grok uses your xAI API key, kept in the
+  macOS Keychain. Spotlight owns ⌘Space by default: turn its shortcut off in System
+  Settings → Keyboard → Keyboard Shortcuts to use it for Nook. Nothing is sent until you
+  ask, and the microphone is only asked for the first time you talk.
 - **Switch tabs** (Music, Claude, Timer) by double-knocking on the MacBook (the motion
   sensor; calibrate it in Settings), with ⌃⌥Space, by swiping on the island, or with the
   dots. The pill slides to the next tab and stays there.
@@ -93,8 +102,9 @@ Nook checks GitHub once a day. When there is a newer build, the menu-bar menu of
 **Update to vX…**, which installs the newest build of main in one click. Every change
 merged to main is published automatically. Re-running the install command also updates.
 
-You can turn the check off in Settings → Updates. It is Nook's only network request besides
-album artwork, and it sends nothing about you: one plain GET to api.github.com.
+You can turn the check off in Settings → Updates. Besides album artwork and the questions
+you ask the assistant, it is Nook's only network request, and it sends nothing about you:
+one plain GET to api.github.com.
 
 If you installed before v0.4, re-run the install command once to get the updater. macOS
 may ask again for the Spotify Automation permission after an update.
