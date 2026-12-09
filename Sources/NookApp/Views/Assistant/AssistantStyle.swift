@@ -5,8 +5,8 @@ import SwiftUI
 enum AssistantStyle {
     /// Gemini blue.
     static let gemini = Color(red: 0x6A / 255, green: 0x9B / 255, blue: 0xFF / 255)
-    /// Grok: a cool near-white, so it reads as a different voice without a brand colour.
-    static let grok = Color(red: 0xD8 / 255, green: 0xE0 / 255, blue: 0xEA / 255)
+    /// Grok: the purple of its mascot.
+    static let grok = Color(red: 0x9A / 255, green: 0x5C / 255, blue: 0xFF / 255)
     /// Errors and notices: warm, not alarm red.
     static let warning = Color(red: 0xFF / 255, green: 0xB0 / 255, blue: 0x6A / 255)
 

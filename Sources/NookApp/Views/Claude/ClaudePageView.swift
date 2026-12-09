@@ -223,7 +223,10 @@ private struct UsageRing: View {
                 Text(TokenFormat.tokens(window?.tokens.total))
                     .font(.system(size: 11.5, weight: .bold).monospacedDigit())
                     .foregroundStyle(window == nil ? .white.opacity(0.45) : .white)
-                    .minimumScaleFactor(0.7)
+                    // One line, shrinking to fit: without lineLimit, SwiftUI wraps instead of
+                    // scaling, so totals of 10M and up broke into "39.8" over "M".
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
                 Text("5h")
                     .font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.4))

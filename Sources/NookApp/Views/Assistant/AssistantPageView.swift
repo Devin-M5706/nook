@@ -35,11 +35,10 @@ private struct AssistantHeader: View {
     var body: some View {
         let accent = AssistantStyle.accent(assistant.provider)
         HStack(spacing: 8) {
+            // Same spot as the Claude section's critter.
+            ProviderMascot(provider: assistant.provider, size: 22, busy: assistant.session.isBusy)
             if let status = AssistantStyle.status(assistant.session.phase) {
-                HStack(spacing: 5) {
-                    PulsingDot(tint: accent, diameter: 5)
-                    Text(status)
-                }
+                Text(status)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(accent.opacity(0.9))
                 .transition(.opacity)
@@ -219,13 +218,18 @@ private struct AssistantEmptyState: View {
         let accent = AssistantStyle.accent(assistant.provider)
         let connected = assistant.isConnected != false
         VStack(spacing: 6) {
-            ZStack {
-                Circle().fill(accent.opacity(0.12))
-                Image(systemName: connected ? "waveform" : "key.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(accent)
-            }
-            .frame(width: 42, height: 42)
+            ProviderMascot(provider: assistant.provider, size: 42)
+                .opacity(connected ? 1 : 0.55)
+                .overlay(alignment: .bottomTrailing) {
+                    if !connected {
+                        Image(systemName: "key.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(4)
+                            .background(Circle().fill(accent))
+                            .offset(x: 4, y: 2)
+                    }
+                }
             Text(connected ? "Ask \(assistant.provider.displayName) anything"
                            : "\(assistant.provider.displayName) isn't connected")
                 .font(.system(size: 14, weight: .semibold))

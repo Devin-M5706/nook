@@ -13,7 +13,7 @@ struct AssistantCompactView: View {
         let accent = AssistantStyle.accent(assistant.provider)
         let status = AssistantStyle.status(assistant.session.phase) ?? ""
         HStack(spacing: 0) {
-            PulsingDot(tint: accent, diameter: 8)
+            ProviderMascot(provider: assistant.provider, size: m.notch.height * 0.62, busy: true)
                 .frame(width: ear, height: m.notch.height)
                 .offset(x: 4)
             Spacer(minLength: 0)
