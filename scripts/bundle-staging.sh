@@ -28,6 +28,13 @@ $PB -c "Set :CFBundleIdentifier io.github.devin-m5706.nook.staging" "$PLIST"
 $PB -c "Set :CFBundleName Nook Staging" "$PLIST"
 $PB -c "Set :CFBundleDisplayName Nook Staging" "$PLIST"
 $PB -c "Add :NookStaging bool true" "$PLIST"
+# NOOK_STAGING_DOCK=1: show a Dock icon (and drop LSUIElement) so computer-use tools,
+# which only list regular apps, can find and drive it. Focus behaviour then differs
+# slightly from the real menu-bar-only app, so check typing focus by hand too.
+if [ "${NOOK_STAGING_DOCK:-0}" = 1 ]; then
+  $PB -c "Add :NookStagingDockIcon bool true" "$PLIST"
+  $PB -c "Set :LSUIElement false" "$PLIST"
+fi
 VERSION="$($PB -c "Print :CFBundleShortVersionString" "$PLIST")"
 $PB -c "Set :CFBundleShortVersionString ${VERSION}-staging" "$PLIST"
 
