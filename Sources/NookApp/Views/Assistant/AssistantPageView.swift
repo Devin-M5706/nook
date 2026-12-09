@@ -266,6 +266,10 @@ private struct AssistantProblem {
             symbol = "mic.slash.fill"
             showsSettings = false
         } else if case .failed(let error) = assistant.session.phase {
+            // With no conversation yet, the empty state already says "isn't connected" and
+            // offers Open Settings; a second bar repeating it is just noise.
+            if assistant.isConnected == false, assistant.session.history.isEmpty,
+               AssistantStyle.needsSettings(error) { return nil }
             text = error.userMessage
             symbol = "exclamationmark.triangle.fill"
             showsSettings = AssistantStyle.needsSettings(error)

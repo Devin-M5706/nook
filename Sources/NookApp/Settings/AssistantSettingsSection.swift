@@ -49,11 +49,16 @@ private struct AssistantAccountRows: View {
         if let error = assistant.signInError {
             Text(error).font(.caption).foregroundStyle(.red)
         }
-        LabeledContent("Grok API key") {
+        // The field gets its own full-width line: squeezed beside three buttons it showed
+        // only "xai-…", too narrow to see whether a paste landed.
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Grok API key")
+            SecureField("", text: $grokKey,
+                        prompt: Text(assistant.grokKeySaved == true ? "Saved in Keychain" : "Paste your key (starts with xai-)"))
+                .textContentType(.oneTimeCode) // not a login password: keeps macOS's Passwords pop-up away
+                .frame(maxWidth: .infinity)
             HStack(spacing: 6) {
-                SecureField("", text: $grokKey,
-                            prompt: Text(assistant.grokKeySaved == true ? "Saved in Keychain" : "xai-…"))
-                    .frame(minWidth: 120)
+                Spacer()
                 Button("Save") {
                     // Save, then check it straight away, so nobody has to know a Test
                     // button exists to find out a pasted key was wrong.
