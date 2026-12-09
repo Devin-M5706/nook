@@ -33,7 +33,11 @@ public struct IslandState: Equatable, Sendable {
     /// A timer is running, paused part-way, or ringing: the Timer page has a live
     /// activity to show in the compact pill.
     public var timerActive: Bool = false
-    /// The assistant is listening, thinking or answering: its page has a live activity.
+    /// Which section the Claude page shows: Claude Code usage, or the assistant answering
+    /// with Gemini or Grok. Kept while on other pages, so returning finds it as it was.
+    public var claudeSection: ClaudePageSection = .claude
+    /// The assistant is listening, thinking or answering: the Claude page has a live
+    /// activity (the assistant pill) whichever section it shows.
     public var assistantActive: Bool = false
     /// A timer finished and is ringing. Shown as a toast (mode `.toast`) until dismissed.
     public var timerAlert: TimerAlert?
@@ -58,24 +62,37 @@ public struct IslandState: Equatable, Sendable {
     }
 
     /// What the compact pill shows. The selected page stays put until it's switched
-    /// again: Claude whenever Claude Code is installed, music whenever there's a track
-    /// to show, the timer or the assistant whenever one is active. Only if the selected
-    /// page has nothing at all does another show (without changing the selection), in this
-    /// order: music, then an active timer, then an active assistant, then a working Claude
-    /// session. nil means nothing to show.
+    /// again: Claude whenever Claude Code is installed or the assistant is busy, music
+    /// whenever there's a track to show, the timer whenever one is active. Only if the
+    /// selected page has nothing at all does another show (without changing the selection),
+    /// in this order: music, then an active timer, then a busy assistant (on the Claude
+    /// page), then a working Claude session. nil means nothing to show.
     public var compactPage: IslandPage? {
         switch page {
-        case .claude where claudeAvailable: return .claude
+        case .claude where claudeAvailable || assistantActive: return .claude
         case .music where musicVisible: return .music
         case .timer where timerActive: return .timer
-        case .assistant where assistantActive: return .assistant
         default: break
         }
         if musicVisible { return .music }
         if timerActive { return .timer }
-        if assistantActive { return .assistant }
-        if claudeActive { return .claude }
+        if assistantActive || claudeActive { return .claude }
         return nil
+    }
+
+    /// The expanded island shows the assistant: the Claude page on Gemini or Grok.
+    public var showsAssistant: Bool { page == .claude && claudeSection.isAssistant }
+
+    /// The compact pill is the assistant's ("Listening…") rather than Claude Code's: a
+    /// busy assistant takes over the Claude page's pill.
+    public var compactShowsAssistant: Bool { compactPage == .claude && assistantActive }
+
+    /// The island's size knobs right now. Expanded, the assistant sections are taller;
+    /// compact, the assistant pill is wider. Everything else is the original island.
+    public var layout: IslandLayout {
+        IslandLayout(
+            expandedContentHeight: (showsAssistant ? IslandLayout.assistant : .standard).expandedContentHeight,
+            compactEarExtra: (compactShowsAssistant ? IslandLayout.assistant : .standard).compactEarExtra)
     }
 
     /// Whether the music pill should be showing.

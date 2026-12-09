@@ -136,12 +136,13 @@ final class NotchPanel {
 
     // MARK: Keyboard
 
-    /// Once the assistant's page is no longer open, hand the keyboard back: typing must go
-    /// to the app the user is in, not to a collapsed island. A non-activating panel can't
-    /// resign key on its own (`resignKey` is a notification), so it's ordered out and
-    /// straight back in, which lets the window server give key status back.
+    /// Once the assistant (the Claude page's Gemini or Grok section) is no longer open,
+    /// hand the keyboard back: typing must go to the app the user is in, not to a
+    /// collapsed island. A non-activating panel can't resign key on its own (`resignKey`
+    /// is a notification), so it's ordered out and straight back in, which lets the window
+    /// server give key status back.
     private func releaseKeyIfDone() {
-        guard panel.isKeyWindow, !(model.mode == .expanded && model.page == .assistant) else { return }
+        guard panel.isKeyWindow, !(model.mode == .expanded && model.state.showsAssistant) else { return }
         panel.makeFirstResponder(nil)
         panel.orderOut(nil)
         if isShown { applyVisibility(force: true) }

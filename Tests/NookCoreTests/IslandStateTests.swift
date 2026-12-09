@@ -132,53 +132,115 @@ private func snap(_ state: PlaybackState, running: Bool = true, track: Track? = 
         #expect(s.mode == .expanded)
     }
 
-    @Test func selectedActiveAssistantWins() {
-        var s = IslandState(musicVisible: true, page: .assistant, claudeActive: true)
+    @Test func busyAssistantOnClaudePageShowsItsPill() {
+        var s = IslandState(musicVisible: true, page: .claude, claudeActive: true)
         s.claudeAvailable = true
         s.timerActive = true
+        #expect(s.compactPage == .claude)
+        #expect(!s.compactShowsAssistant)
         s.assistantActive = true
-        #expect(s.compactPage == .assistant)
+        #expect(s.compactPage == .claude)
+        #expect(s.compactShowsAssistant)
         #expect(s.mode == .compact)
     }
 
-    @Test func idleAssistantPageFallsBackToMusicThenTimer() {
-        var s = IslandState(musicVisible: true, page: .assistant)
+    @Test func busyAssistantKeepsClaudePageCompactEvenWithoutClaudeCode() {
+        var s = IslandState(musicVisible: true, page: .claude)
+        s.claudeAvailable = false
+        #expect(s.compactPage == .music)
+        s.assistantActive = true
+        #expect(s.compactPage == .claude)
+        #expect(s.compactShowsAssistant)
+    }
+
+    @Test func idleAssistantWithoutClaudeCodeFallsBackToMusicThenTimer() {
+        var s = IslandState(musicVisible: true, page: .claude)
+        s.claudeSection = .grok
         #expect(s.compactPage == .music)
         s.musicVisible = false
         s.timerActive = true
         #expect(s.compactPage == .timer)
-        #expect(s.page == .assistant)
+        #expect(s.page == .claude)
         s.timerActive = false
         #expect(s.compactPage == nil)
         #expect(s.mode == .idle)
     }
 
-    @Test func activeAssistantShowsBeforeClaudeWhenSelectedPageIsEmpty() {
-        var s = IslandState(musicVisible: false, page: .timer, claudeActive: true)
+    @Test func busyAssistantShowsOnClaudePillWhenSelectedPageIsEmpty() {
+        var s = IslandState(musicVisible: false, page: .timer)
         s.assistantActive = true
-        #expect(s.compactPage == .assistant)
+        #expect(s.compactPage == .claude)
+        #expect(s.compactShowsAssistant)
         s.musicVisible = true
         #expect(s.compactPage == .music)
+        #expect(!s.compactShowsAssistant)
     }
 
-    @Test func assistantPageIsLastAndWraps() {
-        #expect(IslandPage.allCases.last == .assistant)
-        #expect(IslandPage.timer.next == .assistant)
-        #expect(IslandPage.assistant.next == .music)
-        #expect(IslandPage.music.previous == .assistant)
+    @Test func workingClaudeWithIdleAssistantShowsClaudePill() {
+        let s = IslandState(musicVisible: false, page: .timer, claudeActive: true)
+        #expect(s.compactPage == .claude)
+        #expect(!s.compactShowsAssistant)
     }
 
-    @Test func onlyTheAssistantPageIsTaller() {
-        for page in IslandPage.allCases where page != .assistant {
-            #expect(page.expandedContentHeight == 150)
+    @Test func threePagesThatWrap() {
+        #expect(IslandPage.allCases == [.music, .claude, .timer])
+        #expect(IslandPage.timer.next == .music)
+        #expect(IslandPage.music.previous == .timer)
+        #expect(IslandPage.music.next == .claude)
+    }
+}
+
+@Suite struct ClaudePageSectionTests {
+    @Test func sectionsInPickerOrder() {
+        #expect(ClaudePageSection.allCases == [.claude, .gemini, .grok])
+    }
+
+    @Test func assistantSectionsMapToProvidersAndBack() {
+        #expect(ClaudePageSection.claude.provider == nil)
+        #expect(!ClaudePageSection.claude.isAssistant)
+        for provider in AssistantProvider.allCases {
+            let section = ClaudePageSection(provider: provider)
+            #expect(section.provider == provider)
+            #expect(section.isAssistant)
+            #expect(section.displayName == provider.displayName)
         }
-        #expect(IslandPage.assistant.expandedContentHeight > IslandPage.music.expandedContentHeight)
+        #expect(ClaudePageSection(provider: .gemini) == .gemini)
+        #expect(ClaudePageSection(provider: .grok) == .grok)
+        #expect(ClaudePageSection.claude.displayName == "Claude")
     }
 
-    @Test func onlyTheAssistantPillIsWider() {
-        for page in IslandPage.allCases where page != .assistant {
-            #expect(page.compactEarExtra == 0)
+    @Test func freshStateStartsOnTheClaudeSection() {
+        #expect(IslandState().claudeSection == .claude)
+    }
+
+    @Test func onlyClaudePageAssistantSectionsAreTaller() {
+        var s = IslandState(page: .claude)
+        s.hovering = true
+        #expect(s.layout == .standard)
+        #expect(s.layout.expandedContentHeight == 150)
+        for section in [ClaudePageSection.gemini, .grok] {
+            s.claudeSection = section
+            #expect(s.showsAssistant)
+            #expect(s.layout.expandedContentHeight == IslandLayout.assistant.expandedContentHeight)
+            #expect(s.layout.expandedContentHeight > 150)
         }
-        #expect(IslandPage.assistant.compactEarExtra > 0)
+        // The section is kept on other pages, but they keep the original height.
+        for page in [IslandPage.music, .timer] {
+            s.page = page
+            #expect(!s.showsAssistant)
+            #expect(s.layout.expandedContentHeight == 150)
+        }
+    }
+
+    @Test func onlyTheBusyAssistantPillIsWider() {
+        var s = IslandState(musicVisible: true, page: .claude)
+        s.claudeAvailable = true
+        s.claudeSection = .gemini
+        #expect(s.layout.compactEarExtra == 0)
+        s.assistantActive = true
+        #expect(s.layout.compactEarExtra == IslandLayout.assistant.compactEarExtra)
+        #expect(s.layout.compactEarExtra > 0)
+        s.page = .music
+        #expect(s.layout.compactEarExtra == 0)
     }
 }

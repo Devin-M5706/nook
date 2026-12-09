@@ -35,9 +35,10 @@ final class IslandModel {
     /// The last page switch went forward (next, swipe left, a dot to the right). Pages
     /// slide in from the trailing edge going forward and from the leading edge going back.
     private(set) var pageForward = true
+    /// The last Claude-page section switch went forward (Claude → Gemini → Grok).
+    private(set) var sectionForward = true
     var mode: IslandMode { state.mode }
-    /// The page whose size the island takes: the compact pill's page when compact.
-    var sizingPage: IslandPage { mode == .compact ? (state.compactPage ?? page) : page }
+    var claudeSection: ClaudePageSection { state.claudeSection }
     var metrics: IslandMetrics
 
     // MARK: Settings (mirrored from UserDefaults by SettingsStore)
@@ -75,7 +76,7 @@ final class IslandModel {
         // A finished answer or a permission notice stays readable for a moment even if
         // the cursor isn't on the island (it was opened by the talk hotkey).
         self.assistant.onSettled = { [weak self] in
-            guard let self, self.state.page == .assistant else { return }
+            guard let self, self.state.showsAssistant else { return }
             self.holdOpen(for: Self.assistantLinger)
         }
         state.timerActive = self.timer.isActive
@@ -179,7 +180,7 @@ final class IslandModel {
     /// - Parameter forward: the direction of travel; nil compares page order.
     func setPage(_ page: IslandPage, forward: Bool? = nil) {
         guard state.page != page else { return }
-        let leavingAssistant = state.page == .assistant
+        let leavingAssistant = state.showsAssistant
         let all = IslandPage.allCases
         pageForward = forward ?? (all.firstIndex(of: page)! > all.firstIndex(of: state.page)!)
         withAnimation(IslandAnimation.morph) { state.page = page }
@@ -189,6 +190,31 @@ final class IslandModel {
     }
 
     func nextPage() { setPage(state.page.next, forward: true) }
+
+    /// Switch the Claude page's section. Picking Gemini or Grok picks the provider (and
+    /// remembers it as the last used, via `AssistantModel.onProviderChange`). Like leaving
+    /// the Claude page, switching away from an assistant section, or between Gemini and
+    /// Grok, abandons a turn in flight. The island's height animates with the switch.
+    func setClaudeSection(_ section: ClaudePageSection) {
+        guard state.claudeSection != section else { return }
+        let all = ClaudePageSection.allCases
+        sectionForward = all.firstIndex(of: section)! > all.firstIndex(of: state.claudeSection)!
+        withAnimation(IslandAnimation.morph) { state.claudeSection = section }
+        if let provider = section.provider {
+            assistant.selectProvider(provider)  // cancels if the provider changed
+        } else {
+            assistant.cancel()
+        }
+    }
+
+    /// The provider was changed elsewhere (Settings): an assistant section follows it so
+    /// the section shown is always the provider that answers. The Claude section stays.
+    func providerChanged(to provider: AssistantProvider) {
+        guard state.claudeSection.isAssistant, state.claudeSection.provider != provider else { return }
+        let section = ClaudePageSection(provider: provider)
+        sectionForward = section == .grok
+        withAnimation(IslandAnimation.morph) { state.claudeSection = section }
+    }
 
     /// Open the island briefly without a hover (after a tap or hotkey) so the page
     /// switch is visible. If the cursor is already over it, it's a real hover: no-op.
@@ -212,10 +238,12 @@ final class IslandModel {
     /// How long the island stays open after an assistant turn ends or a notice appears.
     static let assistantLinger: TimeInterval = 5
 
-    /// Talk hotkey: switch to the assistant and open the island without a hover. It
-    /// stays open while the assistant is busy (see `keepsOpen`), then lingers briefly.
+    /// Talk hotkey: switch to the Claude page's section for the last-used provider
+    /// (Gemini or Grok) and open the island without a hover. It stays open while the
+    /// assistant is busy (see `keepsOpen`), then lingers briefly.
     func showAssistant() {
-        setPage(.assistant)
+        setPage(.claude)
+        setClaudeSection(ClaudePageSection(provider: assistant.provider))
         peek(for: 1.6)
     }
 
@@ -233,7 +261,7 @@ final class IslandModel {
 
     /// The expanded island must not collapse when the cursor leaves: the assistant is
     /// listening or answering, or its text field has the keyboard.
-    var keepsOpen: Bool { state.page == .assistant && assistant.holdsIslandOpen }
+    var keepsOpen: Bool { state.showsAssistant && assistant.holdsIslandOpen }
 
     private func showToast(_ set: (inout IslandState) -> Void,
                            isCurrent: @escaping (IslandState) -> Bool,
@@ -275,7 +303,8 @@ final class IslandModel {
     /// For offline snapshot rendering only (no Spotify involved).
     func setPreview(artwork: NSImage?, accent: Color, hovering: Bool = false, toast: DeviceEvent? = nil,
                     page: IslandPage = .music, claude: ClaudeSnapshot? = nil, claudeToast: ClaudeSession? = nil,
-                    timerActive: Bool = false, timerAlert: TimerAlert? = nil, assistantActive: Bool = false) {
+                    timerActive: Bool = false, timerAlert: TimerAlert? = nil, assistantActive: Bool = false,
+                    claudeSection: ClaudePageSection = .claude) {
         self.artwork = artwork
         self.accent = accent
         state.hovering = hovering
@@ -285,6 +314,7 @@ final class IslandModel {
         state.timerActive = timerActive
         state.timerAlert = timerAlert
         state.assistantActive = assistantActive
+        state.claudeSection = claudeSection
         if let claude {
             self.claude = claude
             state.claudeActive = claude.isActive

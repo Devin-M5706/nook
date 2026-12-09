@@ -3,8 +3,9 @@ import SwiftUI
 
 /// Page indicator under the notch band: the current page is a stretched white capsule,
 /// the others small dots. The Claude dot glows clay while a session is working and the
-/// Timer dot glows in the timer's colour while one is active (the Assistant dot likewise
-/// while it listens or answers), so you can see them without switching. Click to switch.
+/// Timer dot glows in the timer's colour while one is active, so you can see them without
+/// switching. While the assistant listens or answers, the Claude dot glows in its
+/// provider's colour instead (the assistant lives in the Claude page). Click to switch.
 struct PageDots: View {
     let model: IslandModel
 
@@ -29,11 +30,11 @@ struct PageDots: View {
 
     private func color(_ page: IslandPage, selected: Bool) -> Color {
         if selected { return .white.opacity(0.9) }
-        if page == .claude && model.claude.isActive { return ClaudeStyle.clay }
-        if page == .timer && model.timer.isActive { return TimerStyle.accent(for: model.timer) }
-        if page == .assistant && model.state.assistantActive {
+        if page == .claude && model.state.assistantActive {
             return AssistantStyle.accent(model.assistant.provider)
         }
+        if page == .claude && model.claude.isActive { return ClaudeStyle.clay }
+        if page == .timer && model.timer.isActive { return TimerStyle.accent(for: model.timer) }
         return .white.opacity(0.28)
     }
 
@@ -42,7 +43,6 @@ struct PageDots: View {
         case .music: return "Music"
         case .claude: return "Claude"
         case .timer: return "Timer"
-        case .assistant: return "Assistant"
         }
     }
 }

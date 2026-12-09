@@ -1,9 +1,9 @@
 import NookCore
 import SwiftUI
 
-/// The expanded island's Assistant page: provider picker and status on top, the
-/// conversation in the middle (scrolls, follows the newest text), then any error, then the
-/// mic button and a one-line text field.
+/// The Claude page's Gemini and Grok sections (the section is the provider): status on
+/// top beside the page's section picker, the conversation in the middle (scrolls, follows
+/// the newest text), then any error, then the mic button and a one-line text field.
 struct AssistantPageView: View {
     let model: IslandModel
 
@@ -19,7 +19,8 @@ struct AssistantPageView: View {
             }
             AssistantInputRow(assistant: assistant)
         }
-        .padding(.top, 4)
+        // Level with the section picker, which ClaudePageView draws 1pt down.
+        .padding(.top, 1)
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(.easeOut(duration: 0.2), value: AssistantProblem(assistant: assistant)?.text)
         .onAppear { assistant.refreshConnectionIfNeeded() }
@@ -34,8 +35,6 @@ private struct AssistantHeader: View {
     var body: some View {
         let accent = AssistantStyle.accent(assistant.provider)
         HStack(spacing: 8) {
-            ProviderPicker(selected: assistant.provider, select: assistant.selectProvider)
-            Spacer(minLength: 0)
             if let status = AssistantStyle.status(assistant.session.phase) {
                 HStack(spacing: 5) {
                     PulsingDot(tint: accent, diameter: 5)
@@ -50,57 +49,17 @@ private struct AssistantHeader: View {
                     .foregroundStyle(.white.opacity(0.4))
                     .transition(.opacity)
             }
+            Spacer(minLength: 0)
             if !assistant.session.history.isEmpty {
                 IslandButton("arrow.counterclockwise", size: 10, diameter: 22, tint: .white.opacity(0.6),
                              help: "New conversation", action: assistant.clearConversation)
             }
         }
         .lineLimit(1)
+        // The page's section picker (Claude · Gemini · Grok) sits over the trailing end.
+        .padding(.trailing, ClaudeSectionPicker.reservedWidth)
+        .frame(height: ClaudeSectionPicker.height)
         .animation(.easeOut(duration: 0.2), value: AssistantStyle.status(assistant.session.phase))
-    }
-}
-
-/// Gemini · Grok as island capsules; the selection pill slides (same look as the Timer's).
-private struct ProviderPicker: View {
-    let selected: AssistantProvider
-    let select: (AssistantProvider) -> Void
-
-    @Namespace private var pill
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(AssistantProvider.allCases, id: \.self) { provider in
-                let on = provider == selected
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { select(provider) }
-                } label: {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(AssistantStyle.accent(provider))
-                            .frame(width: 5, height: 5)
-                            .opacity(on ? 1 : 0.45)
-                        Text(provider.displayName)
-                    }
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(on ? 0.95 : 0.5))
-                    .padding(.horizontal, 9)
-                    .frame(height: 20)
-                    .background {
-                        if on {
-                            Capsule()
-                                .fill(.white.opacity(0.16))
-                                .matchedGeometryEffect(id: "pill", in: pill)
-                        }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(PressScaleStyle())
-                .accessibilityLabel(provider.displayName)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .background(Capsule().fill(.white.opacity(0.07)))
     }
 }
 

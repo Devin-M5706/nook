@@ -1,20 +1,10 @@
 import Foundation
 
 /// The island's pages. Switched by tab dots, swipe, hotkey, or tapping the MacBook.
+/// The voice assistant isn't a page of its own: it lives in the Claude page's Gemini and
+/// Grok sections (see `ClaudePageSection`).
 public enum IslandPage: String, CaseIterable, Equatable, Sendable {
-    case music, claude, timer, assistant
-
-    /// Height of the expanded island below the notch band, in points. The assistant needs
-    /// room for a conversation; every other page keeps the original height.
-    public var expandedContentHeight: Double {
-        self == .assistant ? 300 : 150
-    }
-
-    /// Extra width, in points, for each ear of this page's compact pill. The assistant's
-    /// "Listening…" needs more room than a clock or a token count.
-    public var compactEarExtra: Double {
-        self == .assistant ? 26 : 0
-    }
+    case music, claude, timer
 
     public var next: IslandPage {
         let all = Self.allCases

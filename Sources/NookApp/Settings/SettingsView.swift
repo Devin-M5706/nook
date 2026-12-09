@@ -91,7 +91,7 @@ struct SettingsView: View {
                 }
                 #endif
                 Toggle("⌃⌥Space switches pages", isOn: $settings.hotkeyEnabled)
-                Text("Four pages: Music, Claude, Timer and Assistant. Each switch moves to the next one. You can also swipe sideways with two fingers on the open island, or click the dots.")
+                Text("Three pages: Music, Claude and Timer. The Claude page has Claude, Gemini and Grok sections; pick one at its top right. Each switch moves to the next page. You can also swipe sideways with two fingers on the open island, or click the dots.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notch") {

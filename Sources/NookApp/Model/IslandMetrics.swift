@@ -10,7 +10,7 @@ struct IslandMetrics: Equatable {
 
     /// The panel is a fixed transparent canvas, top-centred on the screen. The island
     /// is drawn top-centred inside it and only its current rect receives clicks. Tall
-    /// enough for the tallest page (the assistant) under the tallest notch.
+    /// enough for the tallest layout (the Claude page's assistant sections) under the tallest notch.
     static let panelSize = CGSize(width: 760, height: 380)
 
     static let virtualNotch = CGSize(width: 190, height: 32)
@@ -34,22 +34,22 @@ struct IslandMetrics: Equatable {
 
     /// Width of each "ear" that sticks out beside the notch in compact mode.
     var compactEar: CGFloat { notch.height + 14 }
-    func compactEar(for page: IslandPage) -> CGFloat { compactEar + CGFloat(page.compactEarExtra) }
+    func compactEar(for layout: IslandLayout) -> CGFloat { compactEar + CGFloat(layout.compactEarExtra) }
     var toastEar: CGFloat { 76 }
 
-    /// - Parameter page: the page being shown (the compact page when compact). The
-    ///   assistant's pill is wider and its expanded page taller; other pages are unaffected.
-    func size(for mode: IslandMode, page: IslandPage = .music) -> CGSize {
+    /// - Parameter layout: `IslandState.layout`. The assistant's pill is wider and its
+    ///   expanded sections taller; every other page and section is the original size.
+    func size(for mode: IslandMode, layout: IslandLayout = .standard) -> CGSize {
         switch mode {
         case .idle:
             return notch
         case .compact:
-            return CGSize(width: notch.width + compactEar(for: page) * 2, height: notch.height)
+            return CGSize(width: notch.width + compactEar(for: layout) * 2, height: notch.height)
         case .toast:
             return CGSize(width: notch.width + toastEar * 2, height: notch.height)
         case .expanded:
             return CGSize(width: max(notch.width + 230, 450),
-                          height: notch.height + CGFloat(page.expandedContentHeight))
+                          height: notch.height + CGFloat(layout.expandedContentHeight))
         }
     }
 
@@ -63,8 +63,8 @@ struct IslandMetrics: Equatable {
     }
 
     /// The island's rect in screen coordinates for a given screen frame (AppKit, y-up).
-    func islandRect(for mode: IslandMode, page: IslandPage = .music, screenFrame: CGRect) -> CGRect {
-        let s = size(for: mode, page: page)
+    func islandRect(for mode: IslandMode, layout: IslandLayout = .standard, screenFrame: CGRect) -> CGRect {
+        let s = size(for: mode, layout: layout)
         return CGRect(x: screenFrame.midX - s.width / 2,
                       y: screenFrame.maxY - s.height,
                       width: s.width, height: s.height)

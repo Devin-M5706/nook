@@ -177,9 +177,9 @@ final class HoverTracker {
         guard phase == .ended || (model.state.hovering && Self.contains(currentRect(), NSEvent.mouseLocation)) else {
             return
         }
-        // On the assistant page a two-finger scroll over the conversation is for reading
-        // it, and a page switch mid-answer would abandon the answer.
-        if phase != .ended, model.page == .assistant,
+        // In the Claude page's assistant sections a two-finger scroll over the conversation
+        // is for reading it, and a page switch mid-answer would abandon the answer.
+        if phase != .ended, model.state.showsAssistant,
            model.assistant.transcriptHovered || model.assistant.isActive {
             swipeSuppressed = true
         }
@@ -199,7 +199,7 @@ final class HoverTracker {
     }
 
     private func currentRect() -> CGRect {
-        model.metrics.islandRect(for: model.mode, page: model.sizingPage, screenFrame: screenFrame())
+        model.metrics.islandRect(for: model.mode, layout: model.state.layout, screenFrame: screenFrame())
     }
 
     /// Inclusive of the top edge: at the very top of the screen `mouseLocation.y` can

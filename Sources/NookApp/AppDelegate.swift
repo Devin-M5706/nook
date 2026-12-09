@@ -219,7 +219,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Talk key down: open the island on the Assistant page and listen. A press while
+    /// Talk key down: open the island on the Claude page's last-used assistant section
+    /// (Gemini or Grok) and listen. A press while
     /// already listening stops (Carbon can miss a release when a modifier is let go first).
     private func talkPressed() {
         if assistant.isListening {
@@ -268,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.timer.soundName = settings.timerSound.isEmpty ? nil : settings.timerSound
         model.timer.ringSeconds = TimeInterval(settings.timerRingSeconds)
         assistant.setProvider(settings.assistantProviderValue)
+        model.providerChanged(to: settings.assistantProviderValue)
         assistant.speakAnswers = settings.assistantSpeakAnswers
         assistant.geminiModel = settings.assistantGeminiModel
         assistant.grokModel = settings.assistantGrokModel

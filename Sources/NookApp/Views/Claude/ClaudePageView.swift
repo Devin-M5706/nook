@@ -1,9 +1,30 @@
 import NookCore
 import SwiftUI
 
-/// The expanded island's Claude page: sessions on the left, usage on the right, models
-/// along the bottom. Reads only `model.claude`; every unknown value prints "—".
+/// The expanded island's Claude page: a Claude · Gemini · Grok picker at the top right,
+/// and under it the section it picks: Claude Code usage, or the voice assistant answering
+/// with that provider. Sections slide like pages; the island's height follows them.
 struct ClaudePageView: View {
+    let model: IslandModel
+
+    var body: some View {
+        PageSwitcher(key: model.claudeSection, forward: model.sectionForward) { section in
+            switch section {
+            case .claude: ClaudeUsageView(model: model)
+            case .gemini, .grok: AssistantPageView(model: model)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .topTrailing) {
+            ClaudeSectionPicker(model: model)
+                .padding(.top, 1)
+        }
+    }
+}
+
+/// The Claude section: sessions on the left, usage on the right, models along the bottom.
+/// Reads only `model.claude`; every unknown value prints "—".
+private struct ClaudeUsageView: View {
     let model: IslandModel
 
     var body: some View {
@@ -13,6 +34,7 @@ struct ClaudePageView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 ClaudeHeader(claude: claude)
+                    .padding(.trailing, ClaudeSectionPicker.reservedWidth)
                     .padding(.bottom, 6)
                 HStack(alignment: .top, spacing: 14) {
                     SessionList(sessions: claude.sessions)

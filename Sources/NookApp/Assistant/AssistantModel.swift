@@ -2,8 +2,8 @@ import AppKit
 import NookCore
 import Observation
 
-/// Owns the Assistant page: the conversation (`AssistantSession`), the chat client for the
-/// chosen provider, dictation (`SpeechInput`) and spoken answers (`SpeechOutput`). Views
+/// Owns the assistant behind the Claude page's Gemini and Grok sections: the conversation
+/// (`AssistantSession`), the chat client for the chosen provider, dictation (`SpeechInput`) and spoken answers (`SpeechOutput`). Views
 /// read its state and call the intents; Settings uses the account methods at the bottom.
 ///
 /// Nothing here runs at launch: no keychain reads, no permission prompts. Credentials are

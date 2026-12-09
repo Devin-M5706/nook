@@ -1,7 +1,7 @@
 import NookCore
 import SwiftUI
 
-/// Compact pill while the assistant is the live activity: a pulsing dot in the provider's
+/// Compact pill while the assistant is busy (it takes over the Claude page's pill): a pulsing dot in the provider's
 /// colour left of the notch, "Listening…" / "Thinking…" / "Answering…" right of it.
 struct AssistantCompactView: View {
     let model: IslandModel
@@ -27,7 +27,7 @@ struct AssistantCompactView: View {
                 .contentTransition(.opacity)
                 .animation(.easeOut(duration: 0.2), value: status)
         }
-        .frame(width: m.size(for: .compact, page: .assistant).width, height: m.notch.height)
+        .frame(width: m.size(for: .compact, layout: .assistant).width, height: m.notch.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(assistant.provider.displayName): \(status)")
     }
